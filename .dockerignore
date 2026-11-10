@@ -1,0 +1,10 @@
+node_modules
+.output
+.wrangler
+.git
+.lovable
+data
+*.db
+*.db-*
+.dev.vars
+.env

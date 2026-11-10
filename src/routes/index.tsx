@@ -39,13 +39,10 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { isValidCutoffMinutes, isValidMenuPrice } from "@/lib/breakbite-rules";
 import {
   approveShop,
   assignStaff,
@@ -253,7 +250,7 @@ const copy: Record<Language, Copy> = {
     selectBreak: "Pickup break",
     close: "Close",
     loginTitle: "Your campus, your break.",
-    loginHint: "Use your @ofppt-edu.ma email and password, or continue with Google.",
+    loginHint: "Use your @ofppt-edu.ma email and password.",
     email: "Email address",
     password: "Password",
     continue: "Continue",
@@ -341,7 +338,7 @@ const copy: Record<Language, Copy> = {
     selectBreak: "Pause de retrait",
     close: "Fermer",
     loginTitle: "Ton campus, ta pause.",
-    loginHint: "Utilise ton e-mail @ofppt-edu.ma et ton mot de passe, ou Google.",
+    loginHint: "Utilise ton e-mail @ofppt-edu.ma et ton mot de passe.",
     email: "Adresse e-mail",
     password: "Mot de passe",
     continue: "Continuer",
@@ -429,7 +426,7 @@ const copy: Record<Language, Copy> = {
     selectBreak: "استراحة الاستلام",
     close: "إغلاق",
     loginTitle: "حرمك، استراحتك.",
-    loginHint: "استخدم بريدك @ofppt-edu.ma وكلمة المرور، أو تابع عبر Google.",
+    loginHint: "استخدم بريدك @ofppt-edu.ma وكلمة المرور.",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
     continue: "متابعة",
@@ -609,24 +606,11 @@ function BreakBite() {
     document.documentElement.lang = language;
     document.documentElement.dir = isArabic ? "rtl" : "ltr";
   }, [language, isArabic]);
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session?.user.email && !isOfpptEmail(session.user.email)) {
-        window.setTimeout(() => {
-          void supabase.auth.signOut().then(() => {
-            toast.error("Use your OFPPT account ending in @ofppt-edu.ma.");
-          });
-        }, 0);
-        return;
-      }
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      void queryClient.invalidateQueries({ queryKey: ["breakbite-account"] });
-      void queryClient.invalidateQueries({ queryKey: ["breakbite-orders"] });
-      void router.invalidate();
-      if (event === "SIGNED_OUT")
-        void queryClient.removeQueries({ queryKey: ["breakbite-account"] });
-    });
-    return () => data.subscription.unsubscribe();
+  const refreshAfterAuthChange = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["breakbite-account"] });
+    void queryClient.invalidateQueries({ queryKey: ["breakbite-orders"] });
+    void queryClient.invalidateQueries({ queryKey: ["breakbite-student-breaks"] });
+    void router.invalidate();
   }, [queryClient, router]);
   useEffect(() => {
     if (account?.roles.length) {
@@ -956,51 +940,61 @@ function BreakBite() {
       toast.error("Use your OFPPT email address ending in @ofppt-edu.ma.");
       return;
     }
-    if (authMode === "signIn") {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
-      if (error) toast.error(error.message);
-      else {
+    try {
+      if (authMode === "signIn") {
+        const response = await fetch("/api/auth/signin", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: normalizedEmail, password }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        if (!response.ok) {
+          toast.error(payload.error ?? "Could not sign in.");
+          return;
+        }
         setAuthOpen(false);
         toast.success(`${t.signedAs} ${email}`);
+        refreshAfterAuthChange();
+      } else {
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: normalizedEmail, password, fullName }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          error?: string;
+          needsVerification?: boolean;
+          verificationUrl?: string;
+        };
+        if (!response.ok) {
+          toast.error(payload.error ?? "Could not create your account.");
+          return;
+        }
+        if (payload.needsVerification) {
+          setAuthMode("signIn");
+          toast.success(
+            payload.verificationUrl
+              ? "Verify your email with the link on the server console, then sign in."
+              : "Check your email to verify your account, then return here to link your student ID.",
+          );
+          return;
+        }
+        setAuthOpen(false);
+        toast.success("Account created. Link your student ID to start ordering.");
+        refreshAfterAuthChange();
       }
-    } else {
-      const { data, error } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: { data: { full_name: fullName } },
-      });
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
-      if (!data.session) {
-        toast.success(
-          "Check your email to verify your account, then return here to link your student ID.",
-        );
-        return;
-      }
-      setAuthMode("signIn");
-      toast.success("Verify your email to continue.");
-    }
-  };
-  const handleSocial = async () => {
-    try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
-        extraParams: { prompt: "select_account", hd: "ofppt-edu.ma" },
-      });
-      if (result.error) toast.error(`Google sign-in failed: ${result.error.message}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not start Google sign-in.");
+    } catch {
+      toast.error("The sign-in service is unreachable. Try again.");
     }
   };
   const logout = async () => {
-    await supabase.auth.signOut();
+    await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
     setView("home");
     setCart([]);
+    void queryClient.removeQueries({ queryKey: ["breakbite-account"] });
+    void queryClient.removeQueries({ queryKey: ["breakbite-orders"] });
+    void queryClient.removeQueries({ queryKey: ["breakbite-student-breaks"] });
+    void router.invalidate();
     toast.success(t.signOut);
   };
   const checkout = () => {
@@ -2551,20 +2545,6 @@ function BreakBite() {
                   <ArrowRight />
                 </Button>
               </form>
-              {authMode === "signIn" ? (
-                <>
-                  <div className="bb-auth-divider">
-                    <span />
-                    or continue with Google
-                    <span />
-                  </div>
-                  <div className="bb-social-buttons">
-                    <Button variant="outline" onClick={() => void handleSocial()}>
-                      Sign in with Google
-                    </Button>
-                  </div>
-                </>
-              ) : null}
               <button
                 className="bb-auth-switch"
                 onClick={() => setAuthMode(authMode === "signIn" ? "signUp" : "signIn")}

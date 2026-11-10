@@ -58,4 +58,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Build a plain Node server so the whole site + backend runs as one process
+  // (your PC, any Node host, or Google Cloud Run). No Cloudflare required.
+  nitro: { preset: "node-server" },
 });

@@ -1,7 +1,5 @@
 # Campus Bite Pickup
 
-/skill:migrate-external-project Source: code archive. Migrate the attached project into Lovable.
-
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
@@ -12,19 +10,36 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
 - **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
-## Development
+## Self-contained backend
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+The app ships with its own complete backend — no external database or auth
+service is needed:
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+- **SQLite database** (`node:sqlite`, Node 22+) created and seeded automatically
+  at `data/breakbite.db` (configurable with `BREAKBITE_DB_PATH`).
+- **Email/password accounts** restricted to `@ofppt-edu.ma` addresses, with
+  salted scrypt password hashing and httpOnly session cookies.
+- **All BreakBite rules enforced server-side**: student allowlist + class
+  match, per-shop order cutoffs (10–30 min), transactional stock reservation,
+  hot-item pricing, the 20 MAD cap, 1–10 item lines, two active orders per
+  break, idempotent checkout, and unique 6-digit pickup codes.
+- **Role-scoped workspaces** — shop, stand, and admin actions all verify the
+  caller's role on the server before touching data.
+
+Run locally with `pnpm install && pnpm dev`. Deploy anywhere Node runs; see
+[DEPLOYMENT.md](./DEPLOYMENT.md) for the Google Cloud Run recipe (one
+container = site + backend + database).
+
+## Account roles
+
+Sign-up is open to `@ofppt-edu.ma` addresses. Privileged roles are granted
+only from the server, never from the browser:
+
+```bash
+node scripts/grant-role.mjs <email> admin
+node scripts/grant-role.mjs <email> shop <shop-id>
+node scripts/grant-role.mjs <email> stand
 ```
 
-## Google sign-in and account roles
-
-The sign-in screen offers email/password first and Google sign-in second. Email/password accounts must use an `@ofppt-edu.ma` address; Google sign-in requests the OFPPT Workspace domain and checks the returned account address. Before Google sign-in can work in a deployed project, enable the Google OAuth provider in the Lovable Cloud authentication settings and configure the provider's client credentials and the authorized redirect URLs for the published app (and any required preview origin). Keep OAuth secrets in the provider settings, never in source control. Student ordering still requires linking to an enabled school allowlist record.
-
-Administrator access is not self-service. After the intended administrator has authenticated, assign the `admin` role to that account through the project's trusted admin workflow. Do not grant admin access based only on an email submitted by the browser. Shop dashboard access likewise requires an administrator-assigned shop role and shop membership.
+Student ordering still requires linking to an enabled school allowlist
+record (admin panel → import student IDs).

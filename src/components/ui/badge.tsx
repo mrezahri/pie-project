@@ -10,10 +10,13 @@ const badgeVariants = cva(
       variant: {
         default: "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
         safe: "gap-1 rounded-full border-secondary/30 bg-secondary/15 px-2 text-secondary-foreground shadow-none",
-        status: "gap-1.5 rounded-full border-primary/20 bg-primary/10 px-2.5 text-primary shadow-none",
-        warning: "rounded-full border-destructive/20 bg-destructive/10 px-2.5 text-destructive shadow-none",
+        status:
+          "gap-1.5 rounded-full border-primary/20 bg-primary/10 px-2.5 text-primary shadow-none",
+        warning:
+          "rounded-full border-destructive/20 bg-destructive/10 px-2.5 text-destructive shadow-none",
         soft: "rounded-full border-border bg-muted px-2 text-muted-foreground shadow-none",
-        count: "h-6 min-w-6 rounded-full border-transparent bg-accent px-2 text-accent-foreground shadow-none",
+        count:
+          "h-6 min-w-6 rounded-full border-transparent bg-accent px-2 text-accent-foreground shadow-none",
         secondary:
           "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         destructive:
