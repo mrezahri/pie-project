@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/auth/signin")({
     handlers: {
       POST: async ({ request }) => {
         const { ensureSameOrigin, jsonError } = await import("@/server/http");
-        const { signIn, sessionCookie } = await import("@/server/auth");
+        const { signIn, sessionCookie, isHttpsRequest } = await import("@/server/auth");
         const originError = ensureSameOrigin(request);
         if (originError) return originError;
         let body: { email?: string; password?: string } | null = null;
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/auth/signin")({
         if (!result.ok) return jsonError(result.error, result.status);
         return Response.json(
           { user: result.user },
-          { headers: { "set-cookie": sessionCookie(result.session) } },
+          { headers: { "set-cookie": sessionCookie(result.session, isHttpsRequest(request)) } },
         );
       },
     },

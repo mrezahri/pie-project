@@ -24,11 +24,14 @@ command -v "$GCLOUD" >/dev/null 2>&1 || {
 }
 
 # 1) Google login — only needed once (opens the browser).
-if ! "$GCLOUD" auth print-identity-account >/dev/null 2>&1; then
+ACCOUNT="$("$GCLOUD" auth list --filter=status:ACTIVE --format=value\(account\) 2>/dev/null || true)"
+if [ -z "$ACCOUNT" ]; then
   echo "==> First run: Google login (browser will open)."
-  "$GCLOUD" auth login --no-launch-browser
+  "$GCLOUD" auth login
+  ACCOUNT="$("$GCLOUD" auth list --filter=status:ACTIVE --format=value\(account\) 2>/dev/null || true)"
+  [ -n "$ACCOUNT" ] || { echo "Login did not complete."; exit 1; }
 fi
-echo "==> Logged in as: $("$GCLOUD" auth print-identity-account)"
+echo "==> Logged in as: $ACCOUNT"
 
 # 2) Project — reuse the configured one, or create a fresh one.
 PROJECT="$("$GCLOUD" config get-value project 2>/dev/null || true)"

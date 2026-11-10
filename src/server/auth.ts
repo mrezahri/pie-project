@@ -203,17 +203,22 @@ export function purgeExpiredSessions(): void {
 // Cookie headers
 // ---------------------------------------------------------------------------
 
-function cookieAttributes(maxAgeSeconds: number): string {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+/** True when the client reaches us over TLS (directly or behind a proxy like Cloud Run). */
+export function isHttpsRequest(request: Request): boolean {
+  const proto = request.headers.get("x-forwarded-proto");
+  return proto ? proto.split(",")[0].trim() === "https" : request.url.startsWith("https:");
 }
 
-export function sessionCookie(session: Session): string {
-  return `${SESSION_COOKIE}=${session.token}; ${cookieAttributes(Math.floor(SESSION_TTL_MS / 1000))}`;
+function cookieAttributes(maxAgeSeconds: number, secure: boolean): string {
+  return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? "; Secure" : ""}`;
 }
 
-export function clearedSessionCookie(): string {
-  return `${SESSION_COOKIE}=; ${cookieAttributes(0)}`;
+export function sessionCookie(session: Session, secure: boolean): string {
+  return `${SESSION_COOKIE}=${session.token}; ${cookieAttributes(Math.floor(SESSION_TTL_MS / 1000), secure)}`;
+}
+
+export function clearedSessionCookie(secure: boolean): string {
+  return `${SESSION_COOKIE}=; ${cookieAttributes(0, secure)}`;
 }
 
 // ---------------------------------------------------------------------------
