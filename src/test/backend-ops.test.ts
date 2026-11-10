@@ -390,8 +390,23 @@ describe("BreakBite shop and stand backend", () => {
   it("keeps staff roles server-granted only", () => {
     const outsider = makeStudent("no-roles@ofppt-edu.ma", "TDI-2026");
     const target = makeStudent("no-roles-target@ofppt-edu.ma", "TDI-2026");
-    expect(() => assignStaff(outsider.id, { targetUserId: target.id, role: "admin" })).toThrowError(
+    expect(() => assignStaff(outsider.id, { targetUserId: target.id, role: "shop" })).toThrowError(
       "Admin access required",
     );
+  });
+
+  it("never grants admin through staff assignment — only the secret code", () => {
+    const admin = makeStudent("code-only-admin@ofppt-edu.ma", "TDI-2026");
+    const db = initDb(dbFile);
+    db.prepare("INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'admin')").run(
+      newId(),
+      admin.id,
+    );
+    const target = makeStudent("code-only-target@ofppt-edu.ma", "TDI-2026");
+    expect(() => assignStaff(admin.id, { targetUserId: target.id, role: "admin" })).toThrowError(
+      "Admin is granted only through the secret unlock code",
+    );
+    const account = getAccountData(target.id);
+    expect(account.roles).not.toContain("admin");
   });
 });

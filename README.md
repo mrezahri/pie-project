@@ -27,24 +27,24 @@ container = site + backend + database).
 
 ## Account roles
 
-Sign-up is open to `@ofppt-edu.ma` addresses. Privileged roles are granted
-only from the server, never from the browser:
+Sign-up is open to `@ofppt-edu.ma` addresses. Staff roles are granted only
+from the server, never from the browser:
 
 ```bash
-node scripts/grant-role.mjs <email> admin
 node scripts/grant-role.mjs <email> shop <shop-id>
 node scripts/grant-role.mjs <email> stand
 ```
 
-### Secret admin unlock (hidden trigger)
+### Admin access — secret code only
 
-Owners can also unlock the admin panel from the browser: sign in, then
-type the word **admin** anywhere on the page (not inside a text field)
-and enter the admin code. The code is generated on first use and stored
-server-side in `data/admin-code.txt` (gitignored) — or set your own with
-`BREAKBITE_ADMIN_CODE`. The server verifies it, throttles wrong attempts,
-and grants the admin role to the signed-in account. Anyone with the code
-owns the server, so keep the file private.
+The admin panel has no ordinary access path. Sign in, type the word
+**admin** anywhere on the page (outside text fields), and enter the admin
+code. The code lives server-side in `data/admin-code.txt` (gitignored) —
+or set your own with `BREAKBITE_ADMIN_CODE`. The server verifies it
+constant-time, throttles wrong attempts (5 per 5 minutes), and grants the
+admin role to the signed-in account. Admin cannot be granted any other
+way — not by the CLI, not from the admin panel. Anyone with the code owns
+the server, so keep it private.
 
 Student ordering still requires linking to an enabled school allowlist
 record (admin panel → import national IDs).

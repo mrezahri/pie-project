@@ -2190,7 +2190,6 @@ function BreakBite() {
               >
                 <option value="shop">Shop staff</option>
                 <option value="stand">Pickup staff</option>
-                <option value="admin">Admin</option>
               </select>
               {staffRole === "shop" ? (
                 <select
@@ -2741,7 +2740,7 @@ function BreakBite() {
                   required
                   autoFocus
                   type="password"
-                  placeholder="XXXX-XXXX"
+                  placeholder="Admin code"
                   value={adminCodeInput}
                   onChange={(event) => setAdminCodeInput(event.target.value)}
                 />

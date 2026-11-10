@@ -957,13 +957,17 @@ export function saveBreakTime(
   if (result.changes === 0) throw new Error("Could not save this break time");
 }
 
-/** Port of admin_assign_role: the only way privileged roles are granted. */
+/** Port of admin_assign_role — but admin is intentionally NOT grantable here:
+ * the admin role can only be obtained through the secret unlock code. */
 export function assignStaff(
   userId: string,
   input: { targetUserId: string; role: Role; shopId?: string },
 ): void {
   tx(() => {
     if (!hasRole(userId, "admin")) throw new Error("Admin access required");
+    if (input.role === "admin") {
+      throw new Error("Admin is granted only through the secret unlock code");
+    }
     const db = getDb();
     const target = db
       .prepare("SELECT id, email_verified_at FROM users WHERE id = ?")

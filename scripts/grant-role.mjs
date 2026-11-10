@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // BreakBite trusted role management.
 //
-// Privileged roles (admin / shop / stand) are never granted from the browser.
+// Privileged roles (shop / stand) are never granted from the browser.
+// NOTE: admin is deliberately not grantable here — the admin role can only
+// be obtained through the secret unlock code (type "admin" in the app).
 // After someone signs up in the app, run this script on the server (your PC)
 // to grant or revoke their role:
 //
-//   node scripts/grant-role.mjs <email> admin
 //   node scripts/grant-role.mjs <email> shop dar-msemen
 //   node scripts/grant-role.mjs <email> stand
 //
@@ -16,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-const ROLES = ["student", "shop", "stand", "admin"];
+const ROLES = ["student", "shop", "stand"];
 
 function usage(code = 1) {
   console.error("Usage: node scripts/grant-role.mjs <email> <role> [shopId]");

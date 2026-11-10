@@ -15,8 +15,9 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-const CODE_RE = /^[A-Z2-9]{4}-[A-Z2-9]{4}$/;
-// No easily-confused characters (0/O, 1/I/L).
+// Any reasonably short secret works (the owner may set their own, e.g. a word).
+const CODE_RE = /^.{4,64}$/s;
+// No easily-confused characters (0/O, 1/I/L) for auto-generated codes.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 export function adminCodePath(): string {
