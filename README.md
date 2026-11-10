@@ -37,4 +37,4 @@ node scripts/grant-role.mjs <email> stand
 ```
 
 Student ordering still requires linking to an enabled school allowlist
-record (admin panel → import student IDs).
+record (admin panel → import national IDs).

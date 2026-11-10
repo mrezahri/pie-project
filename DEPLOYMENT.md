@@ -32,7 +32,7 @@ random tokens stored hashed in the database.
 1. Anyone with an `@ofppt-edu.ma` email can create an account from the
    sign-in dialog (password must be 8+ characters). Accounts are verified
    automatically unless `BREAKBITE_REQUIRE_EMAIL_VERIFICATION=1`.
-2. Students link their student ID after an administrator imports the
+2. Students link their national ID (CIN) after an administrator imports the
    allowlist (admin panel → import CSV, or one-by-one in the database).
 3. Privileged roles are **never** granted from the browser. After a person
    signs up, grant their role from the server:

@@ -177,7 +177,7 @@ export function getAccountData(userId: string): AccountData {
   return { userId, profile: profile ?? null, roles: listRoles(userId) };
 }
 
-/** Port of claim_student_account: links a signed-in account to an allowlisted student ID. */
+/** Port of claim_student_account: links a signed-in account to an allowlisted national ID. */
 export function claimStudent(
   userId: string,
   input: { studentId: string; displayName: string; classTag: string; phone?: string },
@@ -194,7 +194,7 @@ export function claimStudent(
         "SELECT display_name, class_tag FROM student_allowlist WHERE student_id = ? AND enabled = 1",
       )
       .get(studentId) as { display_name: string | null; class_tag: string | null } | undefined;
-    if (!allowRow) throw new Error("Student ID is not on the active list");
+    if (!allowRow) throw new Error("National ID is not on the active list");
     if (
       allowRow.class_tag !== null &&
       allowRow.class_tag.trim().toLowerCase() !== (input.classTag ?? "").trim().toLowerCase()
@@ -204,7 +204,7 @@ export function claimStudent(
     const linked = db
       .prepare("SELECT id FROM profiles WHERE student_id = ? AND id <> ?")
       .get(studentId, userId) as { id: string } | undefined;
-    if (linked) throw new Error("Student ID is already linked");
+    if (linked) throw new Error("National ID is already linked");
 
     db.prepare(
       "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'student') ON CONFLICT (user_id, role) DO NOTHING",
@@ -242,7 +242,7 @@ export function createOrder(
     const profile = db
       .prepare("SELECT class_tag, student_id FROM profiles WHERE id = ?")
       .get(userId) as { class_tag: string | null; student_id: string | null } | undefined;
-    if (!profile?.student_id) throw new Error("Link your approved student account before ordering");
+    if (!profile?.student_id) throw new Error("Link your national ID before ordering");
 
     const allowRow = db
       .prepare("SELECT class_tag FROM student_allowlist WHERE student_id = ? AND enabled = 1")

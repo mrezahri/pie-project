@@ -254,7 +254,7 @@ const copy: Record<Language, Copy> = {
     email: "Email address",
     password: "Password",
     continue: "Continue",
-    noAccount: "Student ID must be imported by the admin before you can join.",
+    noAccount: "Your national ID must be imported by the admin before you can join.",
     signedAs: "Signed in as",
     signOut: "Sign out",
     tags: "Diet & tags",
@@ -274,11 +274,11 @@ const copy: Record<Language, Copy> = {
     maxPrice: "Up to 20 MAD",
     signInRequired: "Sign in to place an order",
     homeTitle: "Make every minute count.",
-    studentId: "Student ID",
+    studentId: "National ID (CIN)",
     classTag: "Class tag",
     fullName: "Full name",
     phone: "Phone (optional)",
-    linkStudent: "Link student ID",
+    linkStudent: "Link national ID",
     createAccount: "Create account",
     loginMode: "Already have an account? Sign in",
     registerMode: "New to BreakBite? Create an account",
@@ -342,7 +342,7 @@ const copy: Record<Language, Copy> = {
     email: "Adresse e-mail",
     password: "Mot de passe",
     continue: "Continuer",
-    noAccount: "L’admin doit importer ton identifiant étudiant avant ton inscription.",
+    noAccount: "L’admin doit importer ta carte nationale d’identité (CIN) avant ton inscription.",
     signedAs: "Connecté en tant que",
     signOut: "Déconnexion",
     tags: "Régime & tags",
@@ -362,11 +362,11 @@ const copy: Record<Language, Copy> = {
     maxPrice: "Jusqu'à 20 MAD",
     signInRequired: "Connecte-toi pour commander",
     homeTitle: "Chaque minute compte.",
-    studentId: "N° étudiant",
+    studentId: "Carte nationale (CIN)",
     classTag: "Classe",
     fullName: "Nom complet",
     phone: "Téléphone (facultatif)",
-    linkStudent: "Lier mon identifiant",
+    linkStudent: "Lier ma carte nationale",
     createAccount: "Créer un compte",
     loginMode: "Déjà un compte ? Connexion",
     registerMode: "Nouveau sur BreakBite ? Créer un compte",
@@ -430,7 +430,7 @@ const copy: Record<Language, Copy> = {
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
     continue: "متابعة",
-    noAccount: "يجب أن تضيف الإدارة رقمك الطلابي قبل التسجيل.",
+    noAccount: "يجب أن تضيف الإدارة رقم بطاقتك الوطنية قبل التسجيل.",
     signedAs: "تم الدخول باسم",
     signOut: "تسجيل الخروج",
     tags: "النظام الغذائي",
@@ -450,11 +450,11 @@ const copy: Record<Language, Copy> = {
     maxPrice: "حتى 20 درهم",
     signInRequired: "سجل الدخول لتأكيد الاستلام",
     homeTitle: "كل دقيقة مهمة.",
-    studentId: "رقم الطالب",
+    studentId: "رقم البطاقة الوطنية",
     classTag: "الفصل",
     fullName: "الاسم الكامل",
     phone: "الهاتف (اختياري)",
-    linkStudent: "ربط رقم الطالب",
+    linkStudent: "ربط رقم البطاقة الوطنية",
     createAccount: "إنشاء حساب",
     loginMode: "لديك حساب؟ تسجيل الدخول",
     registerMode: "جديد في BreakBite؟ إنشاء حساب",
@@ -975,12 +975,12 @@ function BreakBite() {
           toast.success(
             payload.verificationUrl
               ? "Verify your email with the link on the server console, then sign in."
-              : "Check your email to verify your account, then return here to link your student ID.",
+              : "Check your email to verify your account, then return here to link your national ID.",
           );
           return;
         }
         setAuthOpen(false);
-        toast.success("Account created. Link your student ID to start ordering.");
+        toast.success("Account created. Link your national ID to start ordering.");
         refreshAfterAuthChange();
       }
     } catch {
@@ -1036,7 +1036,7 @@ function BreakBite() {
     const text = await csvFile.text();
     const parsed = parseStudentCsv(text);
     if (!parsed.length) {
-      toast.error("CSV must include name, class tag, and student ID.");
+      toast.error("CSV must include name, class tag, and national ID.");
       return;
     }
     importMutation.mutate({ data: { rows: parsed } });
@@ -2068,7 +2068,7 @@ function BreakBite() {
           <section className="bb-admin-panel bb-student-panel">
             <div className="bb-ops-heading">
               <div>
-                <p className="bb-eyebrow">CSV · NAME, CLASS TAG, STUDENT ID</p>
+                <p className="bb-eyebrow">CSV · NAME, CLASS TAG, NATIONAL ID</p>
                 <h2>{t.studentsAdmin}</h2>
               </div>
               <label className="bb-csv-upload">
@@ -2115,7 +2115,7 @@ function BreakBite() {
                 </div>
               ))
             ) : (
-              <p className="bb-empty-inline">Student IDs appear here after a CSV import.</p>
+              <p className="bb-empty-inline">National IDs appear here after a CSV import.</p>
             )}
           </section>
           <section className="bb-admin-panel bb-staff-panel">
@@ -2670,6 +2670,12 @@ function parseStudentCsv(text: string) {
     );
   if (!rows.length) return [];
   const header = (rows[0] ?? []).map((entry) => entry.toLowerCase().replace(/[^a-z]/g, ""));
+  const isIdColumn = (entry: string) =>
+    entry.includes("studentid") ||
+    entry.includes("nationalid") ||
+    entry.includes("cin") ||
+    entry === "id" ||
+    entry === "nid";
   const hasHeader = header.some((entry) => entry.includes("studentid") || entry === "name");
   const nameIndex = hasHeader
     ? Math.max(
@@ -2686,7 +2692,7 @@ function parseStudentCsv(text: string) {
   const idIndex = hasHeader
     ? Math.max(
         2,
-        header.findIndex((entry) => entry.includes("studentid") || entry === "id"),
+        header.findIndex((entry) => isIdColumn(entry)),
       )
     : 2;
   return (hasHeader ? rows.slice(1) : rows)
