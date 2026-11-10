@@ -500,6 +500,7 @@ function BreakBite() {
   const [cartOpen, setCartOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"signIn" | "signUp">("signIn");
+  const [authView, setAuthView] = useState<"auth" | "claim">("auth");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -931,6 +932,13 @@ function BreakBite() {
           : item.name;
   const showAuth = (mode: "signIn" | "signUp" = "signIn") => {
     setAuthMode(mode);
+    setAuthView("auth");
+    setAuthOpen(true);
+  };
+  // Opens the dialog straight on the national-ID link form (signed-in users
+  // who click Commander before linking their record — never the login form).
+  const showClaim = () => {
+    setAuthView("claim");
     setAuthOpen(true);
   };
   const handleAccountForm = async (event: FormEvent<HTMLFormElement>) => {
@@ -998,16 +1006,19 @@ function BreakBite() {
     toast.success(t.signOut);
   };
   const checkout = () => {
-    if (!roles.length) {
+    if (!account?.profile) {
       showAuth();
+      return;
+    }
+    if (!profile?.student_id) {
+      // Signed in, but the account is not linked to an allowlisted national
+      // ID yet — send them to the link form, not the login form.
+      toast.info(t.noAccount);
+      showClaim();
       return;
     }
     if (!isStudent) {
       toast.error("Only student accounts can place orders.");
-      return;
-    }
-    if (!profile?.student_id) {
-      showAuth("signUp");
       return;
     }
     if (!selectedBreak) {
@@ -2501,95 +2512,149 @@ function BreakBite() {
               <strong>{t.loginTitle}</strong>
             </div>
             <div className="bb-auth-form-wrap">
-              <div className="bb-auth-title">
-                <p className="bb-eyebrow">BREAKBITE ACCOUNT</p>
-                <h2 id="bb-auth-title">{authMode === "signIn" ? t.signIn : t.createAccount}</h2>
-                <p>{t.loginHint}</p>
-              </div>
-              <form className="bb-auth-form" onSubmit={handleAccountForm}>
-                {authMode === "signUp" ? (
-                  <label>
-                    {t.fullName}
-                    <Input
-                      required
-                      value={fullName}
-                      onChange={(event) => setFullName(event.target.value)}
-                      autoComplete="name"
-                    />
-                  </label>
-                ) : null}
-                <label>
-                  {t.email}
-                  <Input
-                    required
-                    type="email"
-                    placeholder="name@ofppt-edu.ma"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    autoComplete="email"
-                  />
-                </label>
-                <label>
-                  {t.password}
-                  <Input
-                    required
-                    type="password"
-                    minLength={8}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete={authMode === "signIn" ? "current-password" : "new-password"}
-                  />
-                </label>
-                <Button variant="brand" type="submit" size="lg">
-                  {authMode === "signIn" ? t.continue : t.createAccount}
-                  <ArrowRight />
-                </Button>
-              </form>
-              <button
-                className="bb-auth-switch"
-                onClick={() => setAuthMode(authMode === "signIn" ? "signUp" : "signIn")}
-              >
-                {authMode === "signIn" ? t.registerMode : t.loginMode}
-              </button>
-              {account?.profile && !profile?.student_id ? (
-                <form className="bb-student-claim" onSubmit={submitClaim}>
-                  <Separator />
-                  <p>{t.noAccount}</p>
-                  <label>
-                    {t.studentId}
-                    <Input
-                      required
-                      value={studentId}
-                      onChange={(event) => setStudentId(event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t.fullName}
-                    <Input
-                      required
-                      value={fullName}
-                      onChange={(event) => setFullName(event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t.classTag}
-                    <Input
-                      required
-                      value={classTag}
-                      onChange={(event) => setClassTag(event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    {t.phone}
-                    <Input value={phone} onChange={(event) => setPhone(event.target.value)} />
-                  </label>
-                  <Button variant="brand" type="submit" disabled={claimMutation.isPending}>
-                    {t.linkStudent}
-                    <ArrowRight />
-                  </Button>
-                </form>
+              {authView === "claim" && account?.profile ? (
+                <>
+                  <div className="bb-auth-title">
+                    <p className="bb-eyebrow">BREAKBITE ACCOUNT</p>
+                    <h2 id="bb-auth-title">{t.linkStudent}</h2>
+                    <p>{t.noAccount}</p>
+                  </div>
+                  <form className="bb-student-claim" onSubmit={submitClaim}>
+                    <label>
+                      {t.studentId}
+                      <Input
+                        required
+                        value={studentId}
+                        onChange={(event) => setStudentId(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      {t.fullName}
+                      <Input
+                        required
+                        value={fullName}
+                        onChange={(event) => setFullName(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      {t.classTag}
+                      <Input
+                        required
+                        value={classTag}
+                        onChange={(event) => setClassTag(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      {t.phone}
+                      <Input value={phone} onChange={(event) => setPhone(event.target.value)} />
+                    </label>
+                    <Button
+                      variant="brand"
+                      type="submit"
+                      size="lg"
+                      disabled={claimMutation.isPending}
+                    >
+                      {t.linkStudent}
+                      <ArrowRight />
+                    </Button>
+                  </form>
+                  <button className="bb-auth-switch" onClick={() => setAuthOpen(false)}>
+                    {t.close}
+                  </button>
+                </>
               ) : (
-                <p className="bb-auth-note">{t.noAccount}</p>
+                <>
+                  <div className="bb-auth-title">
+                    <p className="bb-eyebrow">BREAKBITE ACCOUNT</p>
+                    <h2 id="bb-auth-title">{authMode === "signIn" ? t.signIn : t.createAccount}</h2>
+                    <p>{t.loginHint}</p>
+                  </div>
+                  <form className="bb-auth-form" onSubmit={handleAccountForm}>
+                    {authMode === "signUp" ? (
+                      <label>
+                        {t.fullName}
+                        <Input
+                          required
+                          value={fullName}
+                          onChange={(event) => setFullName(event.target.value)}
+                          autoComplete="name"
+                        />
+                      </label>
+                    ) : null}
+                    <label>
+                      {t.email}
+                      <Input
+                        required
+                        type="email"
+                        placeholder="name@ofppt-edu.ma"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        autoComplete="email"
+                      />
+                    </label>
+                    <label>
+                      {t.password}
+                      <Input
+                        required
+                        type="password"
+                        minLength={8}
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete={authMode === "signIn" ? "current-password" : "new-password"}
+                      />
+                    </label>
+                    <Button variant="brand" type="submit" size="lg">
+                      {authMode === "signIn" ? t.continue : t.createAccount}
+                      <ArrowRight />
+                    </Button>
+                  </form>
+                  <button
+                    className="bb-auth-switch"
+                    onClick={() => setAuthMode(authMode === "signIn" ? "signUp" : "signIn")}
+                  >
+                    {authMode === "signIn" ? t.registerMode : t.loginMode}
+                  </button>
+                  {account?.profile && !profile?.student_id ? (
+                    <form className="bb-student-claim" onSubmit={submitClaim}>
+                      <Separator />
+                      <p>{t.noAccount}</p>
+                      <label>
+                        {t.studentId}
+                        <Input
+                          required
+                          value={studentId}
+                          onChange={(event) => setStudentId(event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        {t.fullName}
+                        <Input
+                          required
+                          value={fullName}
+                          onChange={(event) => setFullName(event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        {t.classTag}
+                        <Input
+                          required
+                          value={classTag}
+                          onChange={(event) => setClassTag(event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        {t.phone}
+                        <Input value={phone} onChange={(event) => setPhone(event.target.value)} />
+                      </label>
+                      <Button variant="brand" type="submit" disabled={claimMutation.isPending}>
+                        {t.linkStudent}
+                        <ArrowRight />
+                      </Button>
+                    </form>
+                  ) : (
+                    <p className="bb-auth-note">{t.noAccount}</p>
+                  )}
+                </>
               )}
             </div>
           </section>
