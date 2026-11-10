@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Start BreakBite
+GenericName=BreakBite launcher
+Comment=Start the BreakBite site on this PC and open it in the browser
+Exec="/home/mrezahri/Downloads/pie site/start.sh"
+Path=/home/mrezahri/Downloads/pie site
+Terminal=true
+Icon=web-browser
+Categories=Network;Utility;
+StartupNotify=true
