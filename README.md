@@ -1,14 +1,9 @@
-# Campus Bite Pickup
+# BreakBite — ISTA Hay Hassani 1
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/6340a39a-9b62-42f9-827c-da142113ef4d).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Campus bite pickup app for ISTA Hay Hassani 1: students order from campus
+shops before their break, shops prepare, and pickup stands hand over the
+order against a unique 6-digit code. One self-contained app — site, backend,
+and database all live in this repository.
 
 ## Self-contained backend
 
