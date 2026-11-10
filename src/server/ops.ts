@@ -15,6 +15,7 @@
 import { getDb, newId, nowIso, tx, type Role } from "./db";
 import { listUpcomingBreaks } from "./breaks";
 import { checkAdminCode } from "./admincode";
+import { checkShopCode } from "./shopcodes";
 import {
   MAX_CUTOFF_MINUTES,
   MAX_MENU_PRICE_MAD,
@@ -1030,4 +1031,49 @@ export function unlockAdminWithCode(userId: string, code: string): void {
     ).run(newId(), userId);
   });
   unlockAttempts = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Shop panel unlock ("Espace boutique": choose shop + shop password)
+// ---------------------------------------------------------------------------
+
+let shopUnlockAttempts = 0;
+let shopUnlockWindowStart = 0;
+
+/** Grants shop access to a signed-in account after verifying that shop's password. */
+export function unlockShopWithCode(userId: string, input: { shopId: string; code: string }): void {
+  if (!input.shopId?.trim()) throw new Error("Choose your shop");
+  if (!input.code?.trim()) throw new Error("Enter the shop password");
+
+  const now = Date.now();
+  if (now - shopUnlockWindowStart > UNLOCK_WINDOW_MS) {
+    shopUnlockWindowStart = now;
+    shopUnlockAttempts = 0;
+  }
+  shopUnlockAttempts += 1;
+  if (shopUnlockAttempts > MAX_UNLOCK_ATTEMPTS) {
+    throw new Error("Too many attempts — try again in a few minutes");
+  }
+
+  const db = getDb();
+  const shop = db.prepare("SELECT id FROM shops WHERE id = ?").get(input.shopId) as
+    { id: string } | undefined;
+  if (!shop) throw new Error("Shop not found");
+  if (!checkShopCode(input.shopId, input.code)) throw new Error("Wrong shop password");
+
+  tx(() => {
+    const user = db.prepare("SELECT email_verified_at FROM users WHERE id = ?").get(userId) as
+      { email_verified_at: string | null } | undefined;
+    if (!user) throw new Error("Account not found");
+    if (!user.email_verified_at) throw new Error("Verify your email first");
+    db.prepare(
+      "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'shop') ON CONFLICT (user_id, role) DO NOTHING",
+    ).run(newId(), userId);
+    db.prepare("UPDATE profiles SET shop_id = ?, updated_at = ? WHERE id = ?").run(
+      input.shopId,
+      nowIso(),
+      userId,
+    );
+  });
+  shopUnlockAttempts = 0;
 }

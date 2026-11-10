@@ -27,6 +27,16 @@ export function dbFile(): string {
   return join(process.cwd(), "data", "breakbite.db");
 }
 
+// The file the singleton actually uses. Unlike dbFile(), this follows
+// initDb() too, so sidecar files (admin code, shop passwords) always live
+// next to the database being used — including test/temporary databases.
+let activeLocation: string | undefined;
+
+/** Path of the database currently in use (falls back to the configured default). */
+export function activeDbFile(): string {
+  return activeLocation ?? dbFile();
+}
+
 /**
  * Opens (and lazily creates) the BreakBite database. Bootstraps the schema and
  * the seed catalog exactly once per process; also safe to call repeatedly.
@@ -34,7 +44,8 @@ export function dbFile(): string {
  * own database file before any query runs.
  */
 export function openDatabase(file: string): DatabaseSync {
-  const directory = dirname(file);
+  activeLocation = resolve(file);
+  const directory = dirname(resolve(file));
   if (!existsSync(directory)) mkdirSync(directory, { recursive: true });
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL");

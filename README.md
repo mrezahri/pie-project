@@ -48,3 +48,20 @@ the server, so keep it private.
 
 Student ordering still requires linking to an enabled school allowlist
 record (admin panel → import national IDs).
+
+### Shop access — shop name + password
+
+The **Espace boutique** tab is open to everyone, but the panel itself asks
+for a **shop name and that shop's password**. Passwords are generated on
+first use and stored server-side in `data/shop-codes.txt` (gitignored, one
+line per shop: `<shop-id> <password>`), or set your own with
+`BREAKBITE_SHOP_CODES="dar-msemen=ABC123,campus-bites=XYZ789"`. The server
+verifies the password constant-time, throttles wrong attempts (5 per 5
+minutes), then links the signed-in account to that shop and grants the shop
+role. To rotate a password just edit the file — nothing else changes.
+
+Read the current passwords:
+
+```bash
+cat data/shop-codes.txt
+```

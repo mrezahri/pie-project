@@ -100,6 +100,17 @@ export const unlockAdmin = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+// Shop panel unlock — "Espace boutique" gate (choose shop + shop password).
+// Passwords live server-side in data/shop-codes.txt (or BREAKBITE_SHOP_CODES).
+export const unlockShop = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { shopId: string; code: string }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    backend.unlockShopWithCode(context.user.id, { shopId: data.shopId, code: data.code });
+    return { success: true };
+  });
+
 export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(

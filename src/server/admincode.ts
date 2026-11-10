@@ -13,7 +13,9 @@
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
+
+import { activeDbFile } from "./db";
 
 // Any reasonably short secret works (the owner may set their own, e.g. a word).
 const CODE_RE = /^.{4,64}$/s;
@@ -21,9 +23,7 @@ const CODE_RE = /^.{4,64}$/s;
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 export function adminCodePath(): string {
-  const dbPath =
-    process.env.BREAKBITE_DB_PATH?.trim() || join(process.cwd(), "data", "breakbite.db");
-  return join(dirname(resolve(dbPath)), "admin-code.txt");
+  return join(dirname(activeDbFile()), "admin-code.txt");
 }
 
 /** Reads (or creates) the admin unlock code. */

@@ -16,8 +16,10 @@ import {
   getAccountData,
   getMenuData,
   getPickupQueue,
+  getShopQueueData,
   markOrderAtStand,
   unlockAdminWithCode,
+  unlockShopWithCode,
   updateShopOrder,
 } from "@/server/ops";
 
@@ -123,6 +125,35 @@ describe("BreakBite auth backend", () => {
     expect(accountAfter.roles).toContain("admin");
 
     delete process.env.BREAKBITE_ADMIN_CODE;
+  });
+
+  it("unlocks a shop panel only with that shop's password", () => {
+    process.env.BREAKBITE_SHOP_CODES = "dar-msemen=SHOP-CODE";
+    const created = createUser("shop-unlock@ofppt-edu.ma", "password-12345", "Shop Unlock");
+    expect(created.ok).toBe(true);
+    const userId = created.user!.id;
+
+    expect(() => unlockShopWithCode(userId, { shopId: "dar-msemen", code: "WRONG" })).toThrowError(
+      "Wrong shop password",
+    );
+    expect(() =>
+      unlockShopWithCode(userId, { shopId: "missing-shop", code: "SHOP-CODE" }),
+    ).toThrowError("Shop not found");
+    expect(getAccountData(userId).roles).not.toContain("shop");
+
+    unlockShopWithCode(userId, { shopId: "dar-msemen", code: "shop-code" }); // case-insensitive
+    const account = getAccountData(userId);
+    expect(account.roles).toContain("shop");
+    expect(account.profile?.shop_id).toBe("dar-msemen");
+    // The linked shop sees its own queue and nothing else.
+    expect(getShopQueueData(userId).selectedShop?.id).toBe("dar-msemen");
+
+    // A different shop's password is rejected.
+    expect(() =>
+      unlockShopWithCode(userId, { shopId: "campus-bites", code: "SHOP-CODE" }),
+    ).toThrowError("Wrong shop password");
+
+    delete process.env.BREAKBITE_SHOP_CODES;
   });
 });
 

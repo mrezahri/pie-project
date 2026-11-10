@@ -53,6 +53,7 @@ import {
   getAdminData,
   getMenu,
   unlockAdmin,
+  unlockShop,
   getStudentBreaks,
   getMyAccount,
   getMyOrders,
@@ -194,6 +195,12 @@ type Copy = {
   createAccount: string;
   loginMode: string;
   registerMode: string;
+  shopGateTitle: string;
+  shopGateNote: string;
+  chooseShop: string;
+  shopPassword: string;
+  enterShop: string;
+  shopUnlocked: string;
 };
 const copy: Record<Language, Copy> = {
   en: {
@@ -283,6 +290,12 @@ const copy: Record<Language, Copy> = {
     createAccount: "Create account",
     loginMode: "Already have an account? Sign in",
     registerMode: "New to BreakBite? Create an account",
+    shopGateTitle: "Shop access",
+    shopGateNote: "Choose your shop and enter its password to open the shop panel.",
+    chooseShop: "Choose your shop",
+    shopPassword: "Shop password",
+    enterShop: "Enter shop panel",
+    shopUnlocked: "Shop unlocked",
   },
   fr: {
     home: "Accueil",
@@ -371,6 +384,13 @@ const copy: Record<Language, Copy> = {
     createAccount: "Créer un compte",
     loginMode: "Déjà un compte ? Connexion",
     registerMode: "Nouveau sur BreakBite ? Créer un compte",
+    shopGateTitle: "Accès boutique",
+    shopGateNote:
+      "Choisissez votre boutique et saisissez son mot de passe pour ouvrir l'espace boutique.",
+    chooseShop: "Choisissez votre boutique",
+    shopPassword: "Mot de passe boutique",
+    enterShop: "Entrer dans l'espace boutique",
+    shopUnlocked: "Boutique déverrouillée",
   },
   ar: {
     home: "الرئيسية",
@@ -459,6 +479,12 @@ const copy: Record<Language, Copy> = {
     createAccount: "إنشاء حساب",
     loginMode: "لديك حساب؟ تسجيل الدخول",
     registerMode: "جديد في BreakBite؟ إنشاء حساب",
+    shopGateTitle: "دخول المتجر",
+    shopGateNote: "اختر متجرك وأدخل كلمة المرور لفتح لوحة المتجر.",
+    chooseShop: "اختر متجرك",
+    shopPassword: "كلمة مرور المتجر",
+    enterShop: "دخول لوحة المتجر",
+    shopUnlocked: "تم فتح المتجر",
   },
 };
 
@@ -504,6 +530,8 @@ function BreakBite() {
   const [authView, setAuthView] = useState<"auth" | "claim">("auth");
   const [adminUnlockOpen, setAdminUnlockOpen] = useState(false);
   const [adminCodeInput, setAdminCodeInput] = useState("");
+  const [shopGateId, setShopGateId] = useState("");
+  const [shopGateCode, setShopGateCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -776,6 +804,16 @@ function BreakBite() {
       setAdminUnlockOpen(false);
       setAdminCodeInput("");
       toast.success("Admin unlocked — welcome back.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const unlockShopMutation = useMutation({
+    mutationFn: unlockShop,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["breakbite-account"] });
+      await queryClient.invalidateQueries({ queryKey: ["breakbite-shop"] });
+      setShopGateCode("");
+      toast.success(t.shopUnlocked);
     },
     onError: (error) => toast.error(error.message),
   });
@@ -1514,7 +1552,50 @@ function BreakBite() {
         </Badge>
       </div>
       {!isShop && !isAdmin ? (
-        <EmptyAccess text="Partner shop accounts only." onSignIn={() => showAuth()} />
+        <form
+          className="bb-student-claim"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!account?.profile) {
+              toast.info("Sign in first, then enter the shop password.");
+              showAuth();
+              return;
+            }
+            unlockShopMutation.mutate({ data: { shopId: shopGateId, code: shopGateCode } });
+          }}
+        >
+          <p className="bb-eyebrow">{t.shopGateTitle}</p>
+          <p>{t.shopGateNote}</p>
+          <label>
+            {t.chooseShop}
+            <select
+              required
+              value={shopGateId}
+              onChange={(event) => setShopGateId(event.target.value)}
+            >
+              <option value="">—</option>
+              {shops.map((shop) => (
+                <option value={shop.id} key={shop.id}>
+                  {shop.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t.shopPassword}
+            <Input
+              required
+              type="password"
+              autoComplete="off"
+              value={shopGateCode}
+              onChange={(event) => setShopGateCode(event.target.value)}
+            />
+          </label>
+          <Button variant="brand" type="submit" disabled={unlockShopMutation.isPending}>
+            {t.enterShop}
+            <ArrowRight />
+          </Button>
+        </form>
       ) : (
         <>
           <div className="bb-ops-stats">
@@ -2253,7 +2334,8 @@ function BreakBite() {
     { id: "home", label: t.home, icon: Sparkles },
     { id: "menu", label: t.menu, icon: Coffee },
     { id: "orders", label: t.orders, icon: PackageCheck },
-    ...(isShop || isAdmin ? [{ id: "shop", label: t.shop, icon: Store }] : []),
+    // Always visible: shop staff open it by choosing their shop + password.
+    { id: "shop", label: t.shop, icon: Store },
     ...(isStand || isAdmin ? [{ id: "stand", label: t.stand, icon: QrCode }] : []),
     ...(isAdmin ? [{ id: "admin", label: t.admin, icon: ShieldCheck }] : []),
   ];
