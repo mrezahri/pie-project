@@ -1,6 +1,7 @@
 {
   "name": "tanstack_start_ts",
   "private": true,
+  "packageManager": "pnpm@12.16.1",
   "sideEffects": false,
   "type": "module",
   "scripts": {
@@ -17,11 +18,6 @@
   },
   "overrides": {
     "rolldown": "1.2.1"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
