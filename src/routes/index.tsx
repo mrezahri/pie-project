@@ -50,7 +50,11 @@ import {
   claimStudent,
   confirmPickup,
   createMenuItem,
+  createShop,
   getAdminData,
+  resetShopPassword,
+  setShopActive,
+  setShopPassword,
   getMenu,
   unlockAdmin,
   unlockShop,
@@ -551,6 +555,8 @@ function BreakBite() {
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [cutoffDrafts, setCutoffDrafts] = useState<Record<string, string>>({});
+  const [newShopName, setNewShopName] = useState("");
+  const [shopPasswordDrafts, setShopPasswordDrafts] = useState<Record<string, string>>({});
   const [productDraft, setProductDraft] = useState({
     name: "",
     nameFr: "",
@@ -652,32 +658,44 @@ function BreakBite() {
     }
   }, [account?.roles]);
 
-  // Secret admin unlock: type "admin" anywhere on the page (Konami-style).
+  // Secret shortcuts, Konami-style — type a word anywhere on the page:
+  //   "admin" → admin panel (secret code required)
+  //   "shop"  → shop space (shop name + shop password required)
   // The buffer only keeps the last 5 letters typed, so nothing is recorded.
   useEffect(() => {
-    const MAGIC = "admin";
+    const MAGIC = ["admin", "shop"];
     let buffer = "";
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       if (event.key.length !== 1 || !/[a-zA-Z]/.test(event.key)) return;
-      buffer = (buffer + event.key.toLowerCase()).slice(-MAGIC.length);
-      if (buffer !== MAGIC) return;
+      buffer = (buffer + event.key.toLowerCase()).slice(-5);
+      const word = MAGIC.find((candidate) => candidate === buffer);
+      if (!word) return;
       buffer = "";
       if (!account?.profile) {
-        toast.info("Sign in first, then type the word again.");
+        toast.info(`Sign in first, then type "${word}" again.`);
         return;
       }
-      if (isAdmin) {
-        setView("admin");
+      if (word === "admin") {
+        if (isAdmin) {
+          setView("admin");
+          return;
+        }
+        setAdminCodeInput("");
+        setAdminUnlockOpen(true);
         return;
       }
-      setAdminCodeInput("");
-      setAdminUnlockOpen(true);
+      // "shop": the shop view itself shows the shop list + password gate.
+      if (!isShop) {
+        setShopGateId("");
+        setShopGateCode("");
+      }
+      setView("shop");
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [account?.profile, isAdmin]);
+  }, [account?.profile, isAdmin, isShop]);
 
   const dbItems = useMemo(
     () => (menuQuery.data?.items ?? []) as DatabaseMenuItem[],
@@ -888,6 +906,41 @@ function BreakBite() {
   const staffMutation = useMutation({
     mutationFn: assignStaff,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["breakbite-admin"] }),
+    onError: (error) => toast.error(error.message),
+  });
+  const refreshShops = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["breakbite-admin"] });
+    await queryClient.invalidateQueries({ queryKey: ["breakbite-menu"] });
+    await queryClient.invalidateQueries({ queryKey: ["breakbite-shop"] });
+  };
+  const createShopMutation = useMutation({
+    mutationFn: createShop,
+    onSuccess: async () => {
+      setNewShopName("");
+      await refreshShops();
+      toast.success("Shop added.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const shopActiveMutation = useMutation({
+    mutationFn: setShopActive,
+    onSuccess: async () => {
+      await refreshShops();
+      toast.success("Shop updated.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const shopPasswordMutation = useMutation({
+    mutationFn: setShopPassword,
+    onSuccess: async (_data, variables) => {
+      setShopPasswordDrafts((prev) => ({ ...prev, [variables.data.shopId]: "" }));
+      toast.success("Shop password saved.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const shopPasswordResetMutation = useMutation({
+    mutationFn: resetShopPassword,
+    onSuccess: () => toast.success("Shop password reset to the default."),
     onError: (error) => toast.error(error.message),
   });
   const menuSaveMutation = useMutation({
@@ -2324,6 +2377,99 @@ function BreakBite() {
               </div>
             ))}
           </section>
+          <section className="bb-admin-panel">
+            <div className="bb-ops-heading">
+              <div>
+                <p className="bb-eyebrow">PARTNER SHOPS</p>
+                <h2>Shops &amp; passwords</h2>
+              </div>
+              <span className="bb-live-label">
+                <i /> Typing “shop” opens the shop desk
+              </span>
+            </div>
+            <div className="bb-staff-controls">
+              <Input
+                aria-label="New shop name"
+                placeholder="New shop name"
+                value={newShopName}
+                onChange={(event) => setNewShopName(event.target.value)}
+              />
+              <Button
+                variant="brand"
+                disabled={newShopName.trim().length < 2 || createShopMutation.isPending}
+                onClick={() => createShopMutation.mutate({ data: { name: newShopName.trim() } })}
+              >
+                Add shop
+                <ArrowRight />
+              </Button>
+            </div>
+            {(admin?.shops ?? []).map((shop) => (
+              <div className="bb-staff-shop" key={shop.id}>
+                <div className="bb-staff-shop-head">
+                  <div>
+                    <strong>{shop.name}</strong>
+                    <small> · {shop.id}</small>
+                  </div>
+                  <Badge variant={shop.active ? "safe" : "warning"}>
+                    {shop.active ? "Active" : "Removed"}
+                  </Badge>
+                </div>
+                <div className="bb-staff-controls">
+                  <Input
+                    aria-label={`New password for ${shop.name}`}
+                    placeholder="New password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={shopPasswordDrafts[shop.id] ?? ""}
+                    onChange={(event) =>
+                      setShopPasswordDrafts((prev) => ({
+                        ...prev,
+                        [shop.id]: event.target.value,
+                      }))
+                    }
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      (shopPasswordDrafts[shop.id] ?? "").trim().length < 4 ||
+                      shopPasswordMutation.isPending
+                    }
+                    onClick={() =>
+                      shopPasswordMutation.mutate({
+                        data: {
+                          shopId: shop.id,
+                          password: (shopPasswordDrafts[shop.id] ?? "").trim(),
+                        },
+                      })
+                    }
+                  >
+                    Save password
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={shopPasswordResetMutation.isPending}
+                    onClick={() => shopPasswordResetMutation.mutate({ data: { shopId: shop.id } })}
+                  >
+                    Reset password
+                  </Button>
+                  <Button
+                    variant={shop.active ? "outline" : "brand"}
+                    size="sm"
+                    disabled={shopActiveMutation.isPending}
+                    onClick={() =>
+                      shopActiveMutation.mutate({
+                        data: { shopId: shop.id, active: !shop.active },
+                      })
+                    }
+                  >
+                    {shop.active ? "Remove shop" : "Restore shop"}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </section>
         </>
       )}
     </section>
@@ -2334,8 +2480,8 @@ function BreakBite() {
     { id: "home", label: t.home, icon: Sparkles },
     { id: "menu", label: t.menu, icon: Coffee },
     { id: "orders", label: t.orders, icon: PackageCheck },
-    // Always visible: shop staff open it by choosing their shop + password.
-    { id: "shop", label: t.shop, icon: Store },
+    // Secret entrance: type "shop" anywhere to open this space.
+    ...(isShop || isAdmin ? [{ id: "shop", label: t.shop, icon: Store }] : []),
     ...(isStand || isAdmin ? [{ id: "stand", label: t.stand, icon: QrCode }] : []),
     ...(isAdmin ? [{ id: "admin", label: t.admin, icon: ShieldCheck }] : []),
   ];

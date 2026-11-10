@@ -143,6 +143,14 @@ CREATE TABLE IF NOT EXISTS shops (
   created_at TEXT NOT NULL
 );
 
+-- One password per shop for the "Espace boutique" panel. Managed from the
+-- admin panel (change / reset); the browser only ever submits a guess.
+CREATE TABLE IF NOT EXISTS shop_passwords (
+  shop_id TEXT PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS student_allowlist (
   student_id TEXT PRIMARY KEY,
   display_name TEXT,

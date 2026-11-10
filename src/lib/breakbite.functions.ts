@@ -305,6 +305,44 @@ export const saveBreakTime = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+export const createShop = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { name: string }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    return backend.createShop(context.user.id, { name: data.name });
+  });
+
+export const setShopActive = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { shopId: string; active: boolean }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    backend.setShopActive(context.user.id, { shopId: data.shopId, active: data.active });
+    return { success: true };
+  });
+
+export const setShopPassword = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { shopId: string; password: string }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    backend.setShopPassword(context.user.id, {
+      shopId: data.shopId,
+      password: data.password,
+    });
+    return { success: true };
+  });
+
+export const resetShopPassword = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { shopId: string }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    backend.resetShopPassword(context.user.id, { shopId: data.shopId });
+    return { success: true };
+  });
+
 export const assignStaff = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input: { userId: string; role: Role; shopId?: string }) => input)

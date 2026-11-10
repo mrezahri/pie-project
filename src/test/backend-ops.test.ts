@@ -13,11 +13,15 @@ import {
   claimStudent,
   confirmPickup,
   createOrder,
+  createShop,
   getAccountData,
   getMenuData,
   getPickupQueue,
   getShopQueueData,
   markOrderAtStand,
+  resetShopPassword,
+  setShopActive,
+  setShopPassword,
   unlockAdminWithCode,
   unlockShopWithCode,
   updateShopOrder,
@@ -127,8 +131,7 @@ describe("BreakBite auth backend", () => {
     delete process.env.BREAKBITE_ADMIN_CODE;
   });
 
-  it("unlocks a shop panel only with that shop's password", () => {
-    process.env.BREAKBITE_SHOP_CODES = "dar-msemen=SHOP-CODE";
+  it("unlocks a shop panel with that shop's password", () => {
     const created = createUser("shop-unlock@ofppt-edu.ma", "password-12345", "Shop Unlock");
     expect(created.ok).toBe(true);
     const userId = created.user!.id;
@@ -137,23 +140,65 @@ describe("BreakBite auth backend", () => {
       "Wrong shop password",
     );
     expect(() =>
-      unlockShopWithCode(userId, { shopId: "missing-shop", code: "SHOP-CODE" }),
+      unlockShopWithCode(userId, { shopId: "missing-shop", code: "mrezahri" }),
     ).toThrowError("Shop not found");
     expect(getAccountData(userId).roles).not.toContain("shop");
 
-    unlockShopWithCode(userId, { shopId: "dar-msemen", code: "shop-code" }); // case-insensitive
+    // Every shop starts with the shared default password (case-insensitive).
+    unlockShopWithCode(userId, { shopId: "dar-msemen", code: "MREZAHRI" });
     const account = getAccountData(userId);
     expect(account.roles).toContain("shop");
     expect(account.profile?.shop_id).toBe("dar-msemen");
     // The linked shop sees its own queue and nothing else.
     expect(getShopQueueData(userId).selectedShop?.id).toBe("dar-msemen");
+  });
 
-    // A different shop's password is rejected.
-    expect(() =>
-      unlockShopWithCode(userId, { shopId: "campus-bites", code: "SHOP-CODE" }),
-    ).toThrowError("Wrong shop password");
+  it("lets admins add shops and change, reset and remove passwords", () => {
+    const admin = makeStudent("shop-admin@ofppt-edu.ma", "TDI-2026");
+    const db = initDb(dbFile);
+    db.prepare("INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'admin')").run(
+      newId(),
+      admin.id,
+    );
 
-    delete process.env.BREAKBITE_SHOP_CODES;
+    const { id } = createShop(admin.id, { name: "Snack Test" });
+    expect(getMenuData().shops.map((shop) => shop.id)).toContain(id);
+
+    // The new shop starts with the shared default password.
+    const staff = makeStudent("snack-staff@ofppt-edu.ma", "TDI-2026");
+    unlockShopWithCode(staff.id, { shopId: id, code: "mrezahri" });
+    expect(getShopQueueData(staff.id).selectedShop?.id).toBe(id);
+
+    // A changed password replaces the default for that shop only.
+    setShopPassword(admin.id, { shopId: id, password: "snack-pass" });
+    const other = makeStudent("snack-other@ofppt-edu.ma", "TDI-2026");
+    expect(() => unlockShopWithCode(other.id, { shopId: id, code: "mrezahri" })).toThrowError(
+      "Wrong shop password",
+    );
+    unlockShopWithCode(other.id, { shopId: id, code: "snack-pass" });
+    // Other shops keep the default untouched.
+    unlockShopWithCode(other.id, { shopId: "casa-grill", code: "mrezahri" });
+
+    // Reset restores the default.
+    resetShopPassword(admin.id, { shopId: id });
+    const third = makeStudent("snack-third@ofppt-edu.ma", "TDI-2026");
+    unlockShopWithCode(third.id, { shopId: id, code: "mrezahri" });
+
+    // Removing a shop hides it from the menu and blocks password entry.
+    setShopActive(admin.id, { shopId: id, active: false });
+    expect(getMenuData().shops.map((shop) => shop.id)).not.toContain(id);
+    expect(() => unlockShopWithCode(third.id, { shopId: id, code: "mrezahri" })).toThrowError(
+      "This shop is not available",
+    );
+
+    // Only admins can manage shops.
+    expect(() => createShop(third.id, { name: "Nope" })).toThrowError("Admin access required");
+    expect(() => setShopActive(third.id, { shopId: id, active: true })).toThrowError(
+      "Admin access required",
+    );
+    expect(() => setShopPassword(third.id, { shopId: id, password: "nope-nope" })).toThrowError(
+      "Admin access required",
+    );
   });
 });
 

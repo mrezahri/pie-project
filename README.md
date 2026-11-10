@@ -49,19 +49,27 @@ the server, so keep it private.
 Student ordering still requires linking to an enabled school allowlist
 record (admin panel → import national IDs).
 
-### Shop access — shop name + password
+### Shop access — hidden entrance + shop password
 
-The **Espace boutique** tab is open to everyone, but the panel itself asks
-for a **shop name and that shop's password**. Passwords are generated on
-first use and stored server-side in `data/shop-codes.txt` (gitignored, one
-line per shop: `<shop-id> <password>`), or set your own with
-`BREAKBITE_SHOP_CODES="dar-msemen=ABC123,campus-bites=XYZ789"`. The server
-verifies the password constant-time, throttles wrong attempts (5 per 5
+The shop desk is hidden, like the admin panel: sign in, then **type the
+word `shop`** anywhere on the page (outside text fields). The shop space
+opens and asks you to **choose your shop and enter its password**. The
+server verifies it constant-time, throttles wrong attempts (5 per 5
 minutes), then links the signed-in account to that shop and grants the shop
-role. To rotate a password just edit the file — nothing else changes.
+role.
 
-Read the current passwords:
+Every shop starts with the same default password, **`mrezahri`** (override
+with `BREAKBITE_SHOP_DEFAULT_CODE`). Passwords are stored in the database;
+a readable mirror is written to `data/shop-codes.txt` (gitignored):
 
 ```bash
 cat data/shop-codes.txt
 ```
+
+In the admin panel → **Shops & passwords**, the owner can:
+
+- **add** a shop (name only — it appears in the menu immediately),
+- **remove / restore** a shop (soft delete; past orders stay intact),
+- **change** a shop's password, or **reset** it back to the default.
+
+Shop passwords are never sent to the browser; it only submits attempts.

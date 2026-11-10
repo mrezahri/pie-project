@@ -15,7 +15,7 @@
 import { getDb, newId, nowIso, tx, type Role } from "./db";
 import { listUpcomingBreaks } from "./breaks";
 import { checkAdminCode } from "./admincode";
-import { checkShopCode } from "./shopcodes";
+import { checkShopCode, ensureShopCodes, resetShopCode, setShopCode } from "./shopcodes";
 import {
   MAX_CUTOFF_MINUTES,
   MAX_MENU_PRICE_MAD,
@@ -131,6 +131,7 @@ export function getMenuData(): MenuData {
       .prepare(
         `SELECT ${menuItemColumns} FROM menu_items
          WHERE active = 1 AND halal = 1
+           AND shop_id IN (SELECT id FROM shops WHERE active = 1)
          ORDER BY category, name`,
       )
       .all() as unknown as MenuItemRow[]
@@ -474,7 +475,7 @@ export function getShopQueueData(
   if (!isAdmin && !isShop) throw new Error("Shop access required");
 
   const shops = db
-    .prepare("SELECT id, name, cutoff_minutes FROM shops ORDER BY name")
+    .prepare("SELECT id, name, cutoff_minutes FROM shops WHERE active = 1 ORDER BY name")
     .all() as unknown as ShopData[];
   const targetShopId = isAdmin ? shopId : (profile?.shop_id ?? undefined);
   const accessible = shops.filter(
@@ -997,7 +998,72 @@ export function assignStaff(
 }
 
 // ---------------------------------------------------------------------------
-// Secret admin unlock (Ctrl+Shift+A in the app)
+// Admin shop management (add / remove / password reset)
+// ---------------------------------------------------------------------------
+
+function shopSlug(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+/** Adds a shop (visible in the menu, with the default shop password). */
+export function createShop(userId: string, input: { name: string }): { id: string } {
+  requireRole(userId, "admin");
+  const name = input.name?.trim() ?? "";
+  if (name.length < 2 || name.length > 40) {
+    throw new Error("Shop name must be 2–40 characters");
+  }
+  const db = getDb();
+  const base = shopSlug(name) || "shop";
+  let id = base;
+  for (let suffix = 2; db.prepare("SELECT 1 FROM shops WHERE id = ?").get(id); suffix += 1) {
+    id = `${base}-${suffix}`;
+  }
+  tx(() => {
+    db.prepare(
+      `INSERT INTO shops (id, name, halal_approved, contract_approved, active, cutoff_minutes, created_at)
+       VALUES (?, ?, 1, 1, 1, 15, ?)`,
+    ).run(id, name, nowIso());
+  });
+  ensureShopCodes();
+  return { id };
+}
+
+/** Removes (or restores) a shop. Removal is a soft delete: orders stay intact. */
+export function setShopActive(userId: string, input: { shopId: string; active: boolean }): void {
+  requireRole(userId, "admin");
+  tx(() => {
+    const result = getDb()
+      .prepare("UPDATE shops SET active = ? WHERE id = ?")
+      .run(input.active ? 1 : 0, input.shopId);
+    if (result.changes === 0) throw new Error("Shop not found");
+  });
+  ensureShopCodes();
+}
+
+/** Changes one shop's password (admin action). */
+export function setShopPassword(userId: string, input: { shopId: string; password: string }): void {
+  requireRole(userId, "admin");
+  const shop = getDb().prepare("SELECT 1 AS ok FROM shops WHERE id = ?").get(input.shopId);
+  if (!shop) throw new Error("Shop not found");
+  setShopCode(input.shopId, input.password);
+}
+
+/** Restores one shop's password to the shared default (admin action). */
+export function resetShopPassword(userId: string, input: { shopId: string }): void {
+  requireRole(userId, "admin");
+  const shop = getDb().prepare("SELECT 1 AS ok FROM shops WHERE id = ?").get(input.shopId);
+  if (!shop) throw new Error("Shop not found");
+  resetShopCode(input.shopId);
+}
+
+// ---------------------------------------------------------------------------
+// Secret admin unlock (type "admin" in the app)
 // ---------------------------------------------------------------------------
 
 // Simple in-memory throttle: 5 wrong codes per 5 minutes per process.
@@ -1056,9 +1122,11 @@ export function unlockShopWithCode(userId: string, input: { shopId: string; code
   }
 
   const db = getDb();
-  const shop = db.prepare("SELECT id FROM shops WHERE id = ?").get(input.shopId) as
-    { id: string } | undefined;
+  const shop = db.prepare("SELECT id, active FROM shops WHERE id = ?").get(input.shopId) as
+    { id: string; active: number } | undefined;
   if (!shop) throw new Error("Shop not found");
+  if (!shop.active) throw new Error("This shop is not available");
+  ensureShopCodes();
   if (!checkShopCode(input.shopId, input.code)) throw new Error("Wrong shop password");
 
   tx(() => {
