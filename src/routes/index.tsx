@@ -624,22 +624,28 @@ function BreakBite() {
     }
   }, [account?.roles]);
 
-  // Secret admin unlock: Ctrl+Shift+A (Cmd+Shift+A on Mac).
+  // Secret admin unlock: type "admin" anywhere on the page (Konami-style).
+  // The buffer only keeps the last 5 letters typed, so nothing is recorded.
   useEffect(() => {
+    const MAGIC = "admin";
+    let buffer = "";
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "a") {
-        event.preventDefault();
-        if (!account?.profile) {
-          toast.info("Sign in first, then press the shortcut again.");
-          return;
-        }
-        if (isAdmin) {
-          setView("admin");
-          return;
-        }
-        setAdminCodeInput("");
-        setAdminUnlockOpen(true);
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key.length !== 1 || !/[a-zA-Z]/.test(event.key)) return;
+      buffer = (buffer + event.key.toLowerCase()).slice(-MAGIC.length);
+      if (buffer !== MAGIC) return;
+      buffer = "";
+      if (!account?.profile) {
+        toast.info("Sign in first, then type the word again.");
+        return;
       }
+      if (isAdmin) {
+        setView("admin");
+        return;
+      }
+      setAdminCodeInput("");
+      setAdminUnlockOpen(true);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
