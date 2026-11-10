@@ -36,5 +36,15 @@ node scripts/grant-role.mjs <email> shop <shop-id>
 node scripts/grant-role.mjs <email> stand
 ```
 
+### Secret admin unlock (hidden shortcut)
+
+Owners can also unlock the admin panel from the browser: sign in, then
+press **Ctrl+Shift+A** (Cmd+Shift+A on Mac) and enter the admin code.
+The code is generated on first use and stored server-side in
+`data/admin-code.txt` (gitignored) — or set your own with
+`BREAKBITE_ADMIN_CODE`. The server verifies it, throttles wrong attempts,
+and grants the admin role to the signed-in account. Anyone with the code
+owns the server, so keep the file private.
+
 Student ordering still requires linking to an enabled school allowlist
 record (admin panel → import national IDs).

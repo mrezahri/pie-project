@@ -52,6 +52,7 @@ import {
   createMenuItem,
   getAdminData,
   getMenu,
+  unlockAdmin,
   getStudentBreaks,
   getMyAccount,
   getMyOrders,
@@ -501,6 +502,8 @@ function BreakBite() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"signIn" | "signUp">("signIn");
   const [authView, setAuthView] = useState<"auth" | "claim">("auth");
+  const [adminUnlockOpen, setAdminUnlockOpen] = useState(false);
+  const [adminCodeInput, setAdminCodeInput] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -621,6 +624,27 @@ function BreakBite() {
     }
   }, [account?.roles]);
 
+  // Secret admin unlock: Ctrl+Shift+A (Cmd+Shift+A on Mac).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        if (!account?.profile) {
+          toast.info("Sign in first, then press the shortcut again.");
+          return;
+        }
+        if (isAdmin) {
+          setView("admin");
+          return;
+        }
+        setAdminCodeInput("");
+        setAdminUnlockOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [account?.profile, isAdmin]);
+
   const dbItems = useMemo(
     () => (menuQuery.data?.items ?? []) as DatabaseMenuItem[],
     [menuQuery.data?.items],
@@ -736,6 +760,16 @@ function BreakBite() {
       await queryClient.invalidateQueries({ queryKey: ["breakbite-account"] });
       setAuthOpen(false);
       toast.success(t.linkStudent);
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const unlockAdminMutation = useMutation({
+    mutationFn: unlockAdmin,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["breakbite-account"] });
+      setAdminUnlockOpen(false);
+      setAdminCodeInput("");
+      toast.success("Admin unlocked — welcome back.");
     },
     onError: (error) => toast.error(error.message),
   });
@@ -2657,6 +2691,60 @@ function BreakBite() {
                 </>
               )}
             </div>
+          </section>
+        </div>
+      ) : null}
+      {adminUnlockOpen ? (
+        <div
+          className="bb-modal-backdrop"
+          role="presentation"
+          onClick={() => setAdminUnlockOpen(false)}
+        >
+          <section
+            className="bb-scanner-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Admin unlock"
+            onClick={(event) => event.stopPropagation()}
+            style={{ maxWidth: 380 }}
+          >
+            <div className="bb-drawer-head">
+              <h2>Admin unlock</h2>
+              <Button
+                variant="icon"
+                size="icon"
+                aria-label={t.close}
+                onClick={() => setAdminUnlockOpen(false)}
+              >
+                <X />
+              </Button>
+            </div>
+            <form
+              className="bb-student-claim"
+              onSubmit={(event) => {
+                event.preventDefault();
+                unlockAdminMutation.mutate({ data: { code: adminCodeInput } });
+              }}
+            >
+              <p className="bb-auth-note">
+                Enter the admin code to unlock the admin panel for this account.
+              </p>
+              <label>
+                Admin code
+                <Input
+                  required
+                  autoFocus
+                  type="password"
+                  placeholder="XXXX-XXXX"
+                  value={adminCodeInput}
+                  onChange={(event) => setAdminCodeInput(event.target.value)}
+                />
+              </label>
+              <Button variant="brand" type="submit" disabled={unlockAdminMutation.isPending}>
+                Unlock
+                <ArrowRight />
+              </Button>
+            </form>
           </section>
         </div>
       ) : null}

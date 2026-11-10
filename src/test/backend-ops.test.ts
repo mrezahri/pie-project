@@ -17,6 +17,7 @@ import {
   getMenuData,
   getPickupQueue,
   markOrderAtStand,
+  unlockAdminWithCode,
   updateShopOrder,
 } from "@/server/ops";
 
@@ -105,6 +106,23 @@ describe("BreakBite auth backend", () => {
     expect(menu.items.length).toBeGreaterThan(30);
     expect(menu.shops.map((shop) => shop.id)).toContain("dar-msemen");
     expect(menu.breaks.length).toBeGreaterThan(0);
+  });
+
+  it("unlocks admin with the secret code and rejects wrong codes", () => {
+    process.env.BREAKBITE_ADMIN_CODE = "TEST-CODE";
+    const created = createUser("admin-unlock@ofppt-edu.ma", "password-12345", "Admin Unlock");
+    expect(created.ok).toBe(true);
+    const userId = created.user!.id;
+
+    expect(() => unlockAdminWithCode(userId, "WRONG-CODE")).toThrow();
+    const accountBefore = getAccountData(userId);
+    expect(accountBefore.roles).not.toContain("admin");
+
+    unlockAdminWithCode(userId, "test-code"); // case-insensitive
+    const accountAfter = getAccountData(userId);
+    expect(accountAfter.roles).toContain("admin");
+
+    delete process.env.BREAKBITE_ADMIN_CODE;
   });
 });
 

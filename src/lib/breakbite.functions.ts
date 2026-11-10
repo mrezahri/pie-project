@@ -89,6 +89,17 @@ export const claimStudent = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+// Secret admin unlock — triggered by the hidden Ctrl+Shift+A shortcut.
+// The code is verified server-side (data/admin-code.txt or BREAKBITE_ADMIN_CODE).
+export const unlockAdmin = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { code: string }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    backend.unlockAdminWithCode(context.user.id, data.code);
+    return { success: true };
+  });
+
 export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(

@@ -14,6 +14,7 @@
 
 import { getDb, newId, nowIso, tx, type Role } from "./db";
 import { listUpcomingBreaks } from "./breaks";
+import { checkAdminCode } from "./admincode";
 import {
   MAX_CUTOFF_MINUTES,
   MAX_MENU_PRICE_MAD,
@@ -988,4 +989,41 @@ export function assignStaff(
       );
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// Secret admin unlock (Ctrl+Shift+A in the app)
+// ---------------------------------------------------------------------------
+
+// Simple in-memory throttle: 5 wrong codes per 5 minutes per process.
+let unlockAttempts = 0;
+let unlockWindowStart = 0;
+const UNLOCK_WINDOW_MS = 5 * 60 * 1000;
+const MAX_UNLOCK_ATTEMPTS = 5;
+
+/** Grants the admin role to a signed-in account after verifying the secret code. */
+export function unlockAdminWithCode(userId: string, code: string): void {
+  if (!code?.trim()) throw new Error("Enter the admin code");
+  const now = Date.now();
+  if (now - unlockWindowStart > UNLOCK_WINDOW_MS) {
+    unlockWindowStart = now;
+    unlockAttempts = 0;
+  }
+  unlockAttempts += 1;
+  if (unlockAttempts > MAX_UNLOCK_ATTEMPTS) {
+    throw new Error("Too many attempts — try again in a few minutes");
+  }
+  if (!checkAdminCode(code)) throw new Error("Invalid admin code");
+
+  tx(() => {
+    const db = getDb();
+    const user = db.prepare("SELECT email_verified_at FROM users WHERE id = ?").get(userId) as
+      { email_verified_at: string | null } | undefined;
+    if (!user) throw new Error("Account not found");
+    if (!user.email_verified_at) throw new Error("Verify your email first");
+    db.prepare(
+      "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'admin') ON CONFLICT (user_id, role) DO NOTHING",
+    ).run(newId(), userId);
+  });
+  unlockAttempts = 0;
 }
