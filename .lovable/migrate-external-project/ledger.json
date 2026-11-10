@@ -1,0 +1,90 @@
+{
+  "source": "code-archive",
+  "source_artifact": "breakbite.zip",
+  "capabilities": [
+    {
+      "capability": "application code and routes",
+      "source": "BreakBite React/Vite storefront and role workspaces",
+      "outcome": "recreated in Lovable; menu, ordering, staff workspaces, QR scanning, admin cutoff editing, and source status steps are represented. No source per-class schedule records were bundled; schedule data contains only the shared All students group.",
+      "status": "verified",
+      "next_action": "Import the source class-group schedule records so individual classes can use their own break times."
+    },
+    {
+      "capability": "database schema",
+      "source": "14 MySQL/Drizzle tables in drizzle/schema.ts",
+      "outcome": "migrated application tables, constraints, role helpers, and workflows to Lovable Cloud",
+      "status": "verified",
+      "next_action": "Load original student, user, and operational records after receiving sanitized exports."
+    },
+    {
+      "capability": "application records",
+      "source": "No database record export attached; menu catalog is bundled in client source",
+      "outcome": "44 menu items, 5 shops, and 15 shared All students schedule rows seeded from the bundled source catalog; historic operational records are not present",
+      "status": "pending",
+      "next_action": "Send sanitized exports of source student records, class allowlist, class-group schedules, shop memberships, orders, and related operational records."
+    },
+    {
+      "capability": "user identities and profiles",
+      "source": "Manus auth users plus BreakBite student/staff accounts; no user export attached",
+      "outcome": "migrate to Lovable Cloud Auth and link only by verified email",
+      "status": "pending",
+      "next_action": "After preview, request the user export with original IDs, email addresses, profiles, roles, and memberships; users verify email and set new passwords."
+    },
+    {
+      "capability": "authorization and roles",
+      "source": "student, shop, stand, admin account roles and student allowlist",
+      "outcome": "recreated with separate protected Cloud roles, verified-email account flow, allowlist claim, database-enforced shop/stand/admin checks, and self-only role lookup helper; public execution removed from privileged functions",
+      "status": "verified",
+      "next_action": "First authorized administrator and staff roles can be assigned after a verified account exists."
+    },
+    {
+      "capability": "uploaded file bytes and storage",
+      "source": "Manus-managed /manus-storage proxy; no application call sites reference stored menu files, and no uploaded files were attached",
+      "outcome": "Manus-managed storage is retired; the visible lunch photograph is bundled in the app",
+      "status": "verified",
+      "next_action": "Request an export only if there are additional user-owned files not represented in the source call sites."
+    },
+    {
+      "capability": "external providers",
+      "source": "Manus runtime integration variables in generic template utilities; BreakBite application features do not call external providers",
+      "outcome": "source-platform auth and generic service dependencies are retired; Cloud-managed Google and Lovable sign-in are configured",
+      "status": "verified",
+      "next_action": "None for known application features."
+    },
+    {
+      "capability": "public endpoints and callbacks",
+      "source": "/api/health and Manus-specific browser config and OAuth callback",
+      "outcome": "health check moved to /api/public/health; platform config and source auth callback retired; user login uses Cloud Auth",
+      "status": "pending",
+      "next_action": "If a monitor was configured, update it from /api/health to /api/public/health."
+    },
+    {
+      "capability": "webhooks and schedules",
+      "source": "No scheduled jobs or provider webhooks identified in the inspected archive manifest",
+      "outcome": "none detected",
+      "status": "verified",
+      "next_action": "None."
+    },
+    {
+      "capability": "secrets",
+      "source": "Source variable names include Manus runtime variables and DATABASE_URL; no values imported",
+      "outcome": "source platform secrets are not used in the recreated BreakBite features",
+      "status": "verified",
+      "next_action": "None for known application features."
+    },
+    {
+      "capability": "cutover",
+      "source": "Source application uses Manus auth/runtime and MySQL/Drizzle",
+      "outcome": "the Lovable preview now runs independently on Lovable Cloud; source service shutdown has not been requested",
+      "status": "pending",
+      "next_action": "After importing data and verifying roles and orders, publish and coordinate external cutover."
+    },
+    {
+      "capability": "verification",
+      "source": "Archive inspection and preview test",
+      "outcome": "Desktop, tablet, and phone preview, 44-item menu, bag, working image, typecheck, production build, and unit/routing tests verified. Preview worker registration is guarded. Camera hardware, published offline behavior, and authenticated order/pickup cannot be verified in editor preview without signed-in source identities and records.",
+      "status": "pending",
+      "next_action": "Import sanitized source identities, class groups/schedules, class allowlist, role memberships and operations; then verify account linking and one order/pickup journey. Confirm camera and offline use after publishing."
+    }
+  ]
+}

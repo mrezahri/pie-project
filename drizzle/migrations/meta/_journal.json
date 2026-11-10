@@ -1,0 +1,69 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794004343769,
+      "tag": "0000_breakbite_catalog_and_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794004560449,
+      "tag": "0001_breakbite_order_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794004636605,
+      "tag": "0002_breakbite_staff_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794004681906,
+      "tag": "0003_breakbite_seed_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794004717946,
+      "tag": "0004_breakbite_staff_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794005321653,
+      "tag": "0005_breakbite_auth_and_order_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794007019999,
+      "tag": "0006_secure_breakbite_role_helpers",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794007989834,
+      "tag": "0007_restore_shop_order_progression",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794030360133,
+      "tag": "0008_secure_breakbite_profiles_and_ordering",
+      "breakpoints": true
+    }
+  ]
+}

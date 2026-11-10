@@ -1,0 +1,21 @@
+# BreakBite Cloudflare Workers + D1 configuration
+# Deploy with: wrangler deploy
+# Create D1 database with: wrangler d1 create breakbite
+# Apply migrations with: wrangler d1 migrations apply breakbite
+
+name = "breakbite"
+main = ".output/server/index.js"
+compatibility_date = "2026-11-10"
+compatibility_flags = ["nodejs_compat"]
+
+# D1 database binding — replace database_id after creating the D1 database
+# with: wrangler d1 create breakbite
+[[d1_databases]]
+binding = "DB"
+database_name = "breakbite"
+database_id = ""
+
+# Static assets are served from .output/public (PWA, manifest, favicons)
+assets = { directory = ".output/public", not_handled_paths = ["/api/*", "/_react-start/*"] }
+
+[observability.enabled]

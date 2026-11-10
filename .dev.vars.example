@@ -1,0 +1,17 @@
+# BreakBite local development variables for Cloudflare Workers + D1
+# Copy this file to .dev.vars (never commit .dev.vars with real secrets)
+
+# D1 database is bound automatically by wrangler.toml (no env var needed for DB)
+
+# Authentication — replace with your Cloudflare Auth or chosen provider settings
+# BREAKBITE_AUTH_SECRET = your_auth_secret
+# BREAKBITE_AUTH_URL = https://your-worker.your-subdomain.workers.dev
+
+# Optional: Supabase can still be used for auth while data lives in D1
+# SUPABASE_URL=https://your-project.supabase.co
+# SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# SUPABASE_SERVICE_ROLE_KEY=sb_secret_...  # server-only, never in browser bundle
+
+# Vite client-side env (prefix with VITE_ for build-time injection)
+# VITE_SUPABASE_URL=https://your-project.supabase.co
+# VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...

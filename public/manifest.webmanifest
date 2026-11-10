@@ -1,0 +1,17 @@
+{
+  "name": "BreakBite — ISTA Hay Hassani 1",
+  "short_name": "BreakBite",
+  "description": "Pre-order good food for your school break. Skip the queue.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "id": "/",
+  "background_color": "#f2faf7",
+  "theme_color": "#17ad79",
+  "lang": "fr",
+  "icons": [
+    { "src": "/breakbite-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/breakbite-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/breakbite-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
