@@ -6,7 +6,7 @@ Keep the existing BreakBite customer-facing appearance, navigation, multilingual
 
 ## Implementation decisions
 
-- Keep all role authorization in authenticated server functions and Supabase/RLS; client navigation is only a convenience and never an authorization boundary.
+- Keep all role authorization in authenticated server functions backed by the self-contained SQLite database (`src/server/`); client navigation is only a convenience and never an authorization boundary.
 - Keep the owner/admin panel responsible for shops, approvals, schedules, student allowlist, staff roles, catalog creation and removal.
 - Keep the shop panel responsible for that shop’s order queue, prices and per-break stock; admin may select/manage any shop.
 - Reduce background work by enabling role-specific polling only while the corresponding workspace is visible and limiting the one-second countdown timer to storefront views.
@@ -17,7 +17,7 @@ Keep the existing BreakBite customer-facing appearance, navigation, multilingual
 
 - `src/routes/index.tsx`: existing BreakBite storefront, customer navigation, and role workspaces.
 - `src/lib/breakbite.functions.ts`: authenticated server functions for menu, orders, shop operations and admin operations.
-- `drizzle/migrations/`: supplied database/RLS history; preserve as the source of truth for role permissions.
+- `src/server/`: the live schema (`db.ts`), auth (`auth.ts`), break expansion (`breaks.ts`) and all business rules (`ops.ts`). The `drizzle/migrations/` and `supabase/` directories are legacy Lovable Cloud history and are no longer used at runtime.
 - `public/`: PWA assets, manifest, route manifest and favicon.
 - `src/styles.css`: existing BreakBite visual system; preserve styling.
 

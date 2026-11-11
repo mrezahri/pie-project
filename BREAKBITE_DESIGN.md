@@ -13,7 +13,7 @@ Help ISTA Hay Hassani 1 students spend a 15–30 minute break eating, not waitin
 
 ## Trust and operating rules
 
-- Lovable Cloud email verification owns sign-in; privileged roles and all ordering rules remain enforced by authenticated server actions and database policies, never browser storage.
+- The self-contained backend owns sign-in: an `@ofppt-edu.ma` email plus a scrypt-hashed password, carried in an httpOnly session cookie. Privileged roles and all ordering rules remain enforced by authenticated server functions against SQLite, never browser storage.
 - Imported students must match the school allowlist before receiving student access. Do not expose real credentials or invent reusable test accounts.
 - Reserve per-break stock transactionally, enforce the two-active-orders limit and 10-item line cap, accept no item above 20 MAD including hot extras, and honor each shop's 10–30 minute cutoff (15 minutes by default).
 - A break schedule belongs to a class group and weekday. The student sees only their group's upcoming breaks; the shared “All students” schedule is the fallback.

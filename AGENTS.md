@@ -31,5 +31,6 @@ use the editor.
 
 <!-- LOVABLE:END -->
 
-- Keep BreakBite data access in TanStack Start server functions authenticated with Cloud Auth and role-scoped RLS, because the source's PIN login and client roles must not become client-controlled authorization.
+- Keep BreakBite data access in TanStack Start server functions backed by the self-contained SQLite database under `src/server/` (sessions in httpOnly cookies), with every role check and ordering rule enforced on the server, because the source's PIN login and client roles must not become client-controlled authorization.
+- The `supabase/` and `drizzle/` directories are the original Lovable Cloud schema history and are no longer used at runtime. Do not wire new code to them; the live schema lives in `src/server/db.ts`.
 - Keep offline caching in the generated `/sw.js` from `vite-plugin-pwa`, with registration isolated to `src/lib/pwa-registration.ts` and disabled on dev and preview hosts so cached builds cannot interfere with editing.

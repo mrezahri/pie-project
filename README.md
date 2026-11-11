@@ -59,7 +59,8 @@ minutes), then links the signed-in account to that shop and grants the shop
 role.
 
 Every shop starts with the same default password, **`mrezahri`** (override
-with `BREAKBITE_SHOP_DEFAULT_CODE`). Passwords are stored in the database;
+with `BREAKBITE_SHOP_DEFAULT_CODE`). That shared default is meant for class
+demos only — set your own before publishing. Passwords are stored in the database;
 a readable mirror is written to `data/shop-codes.txt` (gitignored):
 
 ```bash
@@ -73,3 +74,21 @@ In the admin panel → **Shops & passwords**, the owner can:
 - **change** a shop's password, or **reset** it back to the default.
 
 Shop passwords are never sent to the browser; it only submits attempts.
+
+## Checks and CI
+
+```bash
+pnpm run typecheck   # tsc --noEmit
+pnpm run lint
+pnpm test
+pnpm run build
+```
+
+`.github/workflows/ci.yml` runs all four on every push and pull request.
+
+## Legacy directories
+
+`supabase/` and `drizzle/` are the original Lovable Cloud schema history. The
+app no longer reads them at runtime — the live schema lives in
+`src/server/db.ts`. They are kept only for reference; do not wire new code to
+them.
