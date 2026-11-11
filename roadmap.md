@@ -22,11 +22,12 @@ the live schema is in `src/server/db.ts`.
 - [x] Add a `typecheck` script and CI (typecheck + lint + test + build); all checks green.
 - [x] Fix the storefront crashes from unimported pricing/cutoff helpers.
 - [x] Per-account unlock rate limiting and baseline security headers.
+- [x] Split the seed catalog, i18n copy, format helpers, QR scanner and `EmptyAccess` out of `src/routes/index.tsx` (3,108 → 2,631 lines).
 
 ## Next
 
 - [ ] Persist the SQLite file across Cloud Run revisions (attach a volume at `/data`) or move to Postgres before relying on production data.
 - [ ] Set `BREAKBITE_SHOP_DEFAULT_CODE` and `BREAKBITE_ADMIN_CODE` for any published deployment — the shared default shop password is demo-only.
-- [ ] Split the ~3,100-line `src/routes/index.tsx` into per-view components.
+- [ ] Split the remaining `src/routes/index.tsx` view JSX (home, menu, orders, shop, stand, admin) into per-view components. Do this with a browser open for visual checks — the views are coupled to ~60 pieces of component state and there is no UI test coverage yet.
 - [ ] Optional: require email verification, real mail delivery, OFPPT/Google SSO.
 - [ ] Optional P1/P2 (out of scope until requested): ratings, notifications, analytics, impact page, group orders, rewards.
