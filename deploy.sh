@@ -60,12 +60,26 @@ echo "==> Building container image: $IMAGE"
 "$GCLOUD" builds submit "$REPO_DIR" --tag "$IMAGE"
 
 # 5) Deploy to Cloud Run.
+#
+# --max-instances 1 is required: the app keeps its database and its unlock
+# throttle in-process, so more than one instance would serve diverging data.
+# Optional secrets: set ADMIN_CODE / SHOP_CODE in your shell before running.
+ENV_VARS="BREAKBITE_DB_PATH=/data/breakbite.db"
+[ -n "${ADMIN_CODE:-}" ] && ENV_VARS="$ENV_VARS,BREAKBITE_ADMIN_CODE=$ADMIN_CODE"
+[ -n "${SHOP_CODE:-}" ] && ENV_VARS="$ENV_VARS,BREAKBITE_SHOP_DEFAULT_CODE=$SHOP_CODE"
+
 echo "==> Deploying to Cloud Run ($REGION)..."
 "$GCLOUD" run deploy breakbite \
   --image "$IMAGE" \
   --region "$REGION" \
   --allow-unauthenticated \
+  --max-instances 1 \
+  --set-env-vars "$ENV_VARS" \
   --memory 512Mi --cpu 1
+
+echo "==> Note: the SQLite file lives in the container and resets on each"
+echo "    revision. Attach a volume mounted at /data (see DEPLOYMENT.md) to"
+echo "    keep accounts and orders between deploys."
 
 URL="$("$GCLOUD" run services describe breakbite --region "$REGION" --format 'value(status.url)')"
 echo ""

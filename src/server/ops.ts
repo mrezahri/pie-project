@@ -16,6 +16,7 @@ import { getDb, newId, nowIso, tx, type Role } from "./db";
 import { listUpcomingBreaks } from "./breaks";
 import { checkAdminCode } from "./admincode";
 import { checkShopCode, ensureShopCodes, resetShopCode, setShopCode } from "./shopcodes";
+import { createRateLimiter } from "./rate-limit";
 import {
   MAX_CUTOFF_MINUTES,
   MAX_MENU_PRICE_MAD,
@@ -1066,24 +1067,16 @@ export function resetShopPassword(userId: string, input: { shopId: string }): vo
 // Secret admin unlock (type "admin" in the app)
 // ---------------------------------------------------------------------------
 
-// Simple in-memory throttle: 5 wrong codes per 5 minutes per process.
-let unlockAttempts = 0;
-let unlockWindowStart = 0;
+// Per-account throttle: 5 attempts per 5 minutes. Keyed by account so one
+// caller cannot lock out everyone else.
 const UNLOCK_WINDOW_MS = 5 * 60 * 1000;
 const MAX_UNLOCK_ATTEMPTS = 5;
+const adminUnlockLimiter = createRateLimiter(MAX_UNLOCK_ATTEMPTS, UNLOCK_WINDOW_MS);
 
 /** Grants the admin role to a signed-in account after verifying the secret code. */
 export function unlockAdminWithCode(userId: string, code: string): void {
   if (!code?.trim()) throw new Error("Enter the admin code");
-  const now = Date.now();
-  if (now - unlockWindowStart > UNLOCK_WINDOW_MS) {
-    unlockWindowStart = now;
-    unlockAttempts = 0;
-  }
-  unlockAttempts += 1;
-  if (unlockAttempts > MAX_UNLOCK_ATTEMPTS) {
-    throw new Error("Too many attempts — try again in a few minutes");
-  }
+  adminUnlockLimiter.consume(userId);
   if (!checkAdminCode(code)) throw new Error("Invalid admin code");
 
   tx(() => {
@@ -1096,30 +1089,20 @@ export function unlockAdminWithCode(userId: string, code: string): void {
       "INSERT INTO user_roles (id, user_id, role) VALUES (?, ?, 'admin') ON CONFLICT (user_id, role) DO NOTHING",
     ).run(newId(), userId);
   });
-  unlockAttempts = 0;
+  adminUnlockLimiter.reset(userId);
 }
 
 // ---------------------------------------------------------------------------
 // Shop panel unlock ("Espace boutique": choose shop + shop password)
 // ---------------------------------------------------------------------------
 
-let shopUnlockAttempts = 0;
-let shopUnlockWindowStart = 0;
+const shopUnlockLimiter = createRateLimiter(MAX_UNLOCK_ATTEMPTS, UNLOCK_WINDOW_MS);
 
 /** Grants shop access to a signed-in account after verifying that shop's password. */
 export function unlockShopWithCode(userId: string, input: { shopId: string; code: string }): void {
   if (!input.shopId?.trim()) throw new Error("Choose your shop");
   if (!input.code?.trim()) throw new Error("Enter the shop password");
-
-  const now = Date.now();
-  if (now - shopUnlockWindowStart > UNLOCK_WINDOW_MS) {
-    shopUnlockWindowStart = now;
-    shopUnlockAttempts = 0;
-  }
-  shopUnlockAttempts += 1;
-  if (shopUnlockAttempts > MAX_UNLOCK_ATTEMPTS) {
-    throw new Error("Too many attempts — try again in a few minutes");
-  }
+  shopUnlockLimiter.consume(userId);
 
   const db = getDb();
   const shop = db.prepare("SELECT id, active FROM shops WHERE id = ?").get(input.shopId) as
@@ -1143,5 +1126,5 @@ export function unlockShopWithCode(userId: string, input: { shopId: string; code
       userId,
     );
   });
-  shopUnlockAttempts = 0;
+  shopUnlockLimiter.reset(userId);
 }
