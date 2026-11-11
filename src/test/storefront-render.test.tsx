@@ -56,8 +56,10 @@ import {
   getMyAccount,
   getMyOrders,
   getPickupQueue,
+  getShopQueue,
   getStudentBreaks,
   placeOrder,
+  updateShopOrder,
 } from "@/lib/breakbite.functions";
 import { toast } from "sonner";
 import { BreakBite } from "@/routes/index";
@@ -272,5 +274,53 @@ describe("Cart & checkout", () => {
     };
     expect(call.data.breakId).toBe("break-1");
     expect(call.data.items).toEqual([{ itemId: "msemen-01", quantity: 1, hot: false }]);
+  });
+});
+
+describe("Shop desk", () => {
+  it("lists the queue and confirms an order", async () => {
+    vi.mocked(getMyAccount).mockResolvedValue({
+      userId: "u1",
+      profile: {
+        display_name: "Chef",
+        class_tag: null,
+        phone: null,
+        shop_id: "shop-1",
+        student_id: null,
+      },
+      roles: ["shop"],
+    } as never);
+    vi.mocked(getShopQueue).mockResolvedValue({
+      shops: [{ id: "shop-1", name: "Dar Msemen", cutoff_minutes: 20 }],
+      selectedShop: { id: "shop-1", name: "Dar Msemen", cutoff_minutes: 20 },
+      orders: [
+        {
+          suborder_id: "sub-1",
+          order_id: "ord-1",
+          pickup_code: "123456",
+          order_status: "placed",
+          suborder_status: "placed",
+          student_name: "Sara",
+          class_tag: "DEV101",
+          break_label: "Pause de midi",
+          items: [{ name: "Msemen", quantity: 1, hot: false, unitPrice: 8 }],
+          total: 8,
+        },
+      ],
+    } as never);
+
+    renderApp();
+    await screen.findByRole("heading", { name: /Ta pause, sans la queue/ });
+    fireEvent.click(await screen.findByRole("button", { name: "Espace boutique" }));
+
+    expect(await screen.findByText("Sara")).toBeVisible();
+    expect(screen.getByText("123456")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: /Confirmer/ }));
+
+    await waitFor(() => expect(vi.mocked(updateShopOrder)).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(updateShopOrder).mock.calls[0]![0]).toMatchObject({
+      data: { suborderId: "sub-1", status: "accepted" },
+    });
   });
 });
