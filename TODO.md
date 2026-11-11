@@ -17,4 +17,5 @@
 - [x] Add storefront render + auth-flow tests (7 tests) covering the hero/language switch, the add-item/hot regression, role gates, and the sign-in POST.
 - [x] Extend the UI tests with the cart drawer (item + total) and a student checkout that calls `placeOrder` with the right break and lines (9 storefront tests, 33 total).
 - [x] Split the storefront views into per-view components behind a `useStorefront()` controller hook (`src/routes/index.tsx` 2,631 → 674 lines).
-- [ ] Decide the production data home: Docker on a VPS with the named volume (recommended), or a Filestore mount on Cloud Run. Do not rely on the ephemeral Cloud Run filesystem for real data.
+- [x] Add a shop-desk queue test (`updateShopOrder` on Confirmer); 10 storefront tests, 34 total.
+- [ ] Deployment is intentionally deferred — BreakBite runs **locally for now** (`pnpm dev`, SQLite at `data/breakbite.db`). The Docker/Cloud Run tooling stays in the repo for later; when you do deploy, use `docker-compose.yml` with the named volume rather than Cloud Run's ephemeral filesystem.
