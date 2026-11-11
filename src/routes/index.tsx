@@ -147,7 +147,7 @@ export const Route = createFileRoute("/")({
   component: BreakBite,
 });
 
-function BreakBite() {
+export function BreakBite() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [language, setLanguage] = useState<Language>("fr");
