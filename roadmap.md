@@ -24,11 +24,12 @@ the live schema is in `src/server/db.ts`.
 - [x] Per-account unlock rate limiting and baseline security headers.
 - [x] Split the seed catalog, i18n copy, format helpers, QR scanner and `EmptyAccess` out of `src/routes/index.tsx` (3,108 → 2,631 lines).
 - [x] Deploy-readiness: `deploy.sh` generates and persists the admin/shop codes; `docker-compose.yml` gives a persistent named volume; `scripts/backup-db.mjs` takes consistent SQLite snapshots.
+- [x] Add storefront render + auth-flow tests (hero/language, add-item/hot regression, role gates, sign-in POST, non-OFPPT rejection) — 7 tests.
+- [x] Split the storefront views into per-view components behind a `useStorefront()` controller hook; `src/routes/index.tsx` is now a 674-line shell (2,631 → 674).
 
 ## Next
 
 - [ ] Pick the production data home: Docker on a VPS with the named volume (recommended), or a Filestore mount on Cloud Run. The Cloud Run filesystem is ephemeral — do not store real data there.
-- [ ] Split the remaining `src/routes/index.tsx` view JSX (home, menu, orders, shop, stand, admin) into per-view components. Do this with a browser open for visual checks — the views are coupled to ~60 pieces of component state and there is no UI test coverage yet.
-- [ ] Add UI + auth render tests to catch regressions like the two storefront crashes.
+- [ ] Optional: extract the route shell's dialogs (cart drawer, auth modal, admin unlock, QR scanner) into their own components.
 - [ ] Optional: require email verification, real mail delivery, OFPPT/Google SSO.
 - [ ] Optional P1/P2 (out of scope until requested): ratings, notifications, analytics, impact page, group orders, rewards.

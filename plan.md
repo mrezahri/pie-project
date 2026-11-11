@@ -15,7 +15,8 @@ Keep the existing BreakBite customer-facing appearance, navigation, multilingual
 
 ## Project structure
 
-- `src/routes/index.tsx`: existing BreakBite storefront, customer navigation, and role workspaces.
+- `src/routes/index.tsx`: the storefront shell (header, navigation, footer, dialogs) plus customer navigation and role-workspace wiring.
+- `src/features/storefront/`: the screen's controller (`use-storefront.tsx`) and the per-view components (`views/`) for home, menu, orders, shop, stand and admin.
 - `src/lib/breakbite.functions.ts`: authenticated server functions for menu, orders, shop operations and admin operations.
 - `src/server/`: the live schema (`db.ts`), auth (`auth.ts`), break expansion (`breaks.ts`) and all business rules (`ops.ts`). The `drizzle/migrations/` and `supabase/` directories are legacy Lovable Cloud history and are no longer used at runtime.
 - `public/`: PWA assets, manifest, route manifest and favicon.

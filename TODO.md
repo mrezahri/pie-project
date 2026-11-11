@@ -14,4 +14,6 @@
 - [x] Generate and persist `BREAKBITE_ADMIN_CODE` / `BREAKBITE_SHOP_DEFAULT_CODE` in `deploy.sh` (saved to `.breakbite-secrets.env`).
 - [x] Add `docker-compose.yml` with a persistent named volume, and document Cloud Run persistence options in `DEPLOYMENT.md`.
 - [x] Add `scripts/backup-db.mjs` (`db:backup` / `db:restore` / `db:info`) for consistent SQLite snapshots.
+- [x] Add storefront render + auth-flow tests (7 tests) covering the hero/language switch, the add-item/hot regression, role gates, and the sign-in POST.
+- [x] Split the storefront views into per-view components behind a `useStorefront()` controller hook (`src/routes/index.tsx` 2,631 → 674 lines).
 - [ ] Decide the production data home: Docker on a VPS with the named volume (recommended), or a Filestore mount on Cloud Run. Do not rely on the ephemeral Cloud Run filesystem for real data.
