@@ -25,11 +25,13 @@ the live schema is in `src/server/db.ts`.
 - [x] Split the seed catalog, i18n copy, format helpers, QR scanner and `EmptyAccess` out of `src/routes/index.tsx` (3,108 → 2,631 lines).
 - [x] Deploy-readiness: `deploy.sh` generates and persists the admin/shop codes; `docker-compose.yml` gives a persistent named volume; `scripts/backup-db.mjs` takes consistent SQLite snapshots.
 - [x] Add storefront render + auth-flow tests (hero/language, add-item/hot regression, role gates, sign-in POST, non-OFPPT rejection) — 7 tests.
+- [x] Extend the UI tests with the cart drawer (item + total) and a student checkout that calls placeOrder with the right break and lines — 9 storefront tests, 33 total.
 - [x] Split the storefront views into per-view components behind a `useStorefront()` controller hook; `src/routes/index.tsx` is now a 674-line shell (2,631 → 674).
+- [x] Extract the shell dialogs (cart drawer, auth modal, admin unlock, QR scanner) into `src/features/storefront/dialogs/`; `src/routes/index.tsx` is now 254 lines.
 
 ## Next
 
 - [ ] Pick the production data home: Docker on a VPS with the named volume (recommended), or a Filestore mount on Cloud Run. The Cloud Run filesystem is ephemeral — do not store real data there.
-- [ ] Optional: extract the route shell's dialogs (cart drawer, auth modal, admin unlock, QR scanner) into their own components.
+- [ ] Optional: deepen the UI test coverage (shop queue, admin actions, pickup).
 - [ ] Optional: require email verification, real mail delivery, OFPPT/Google SSO.
 - [ ] Optional P1/P2 (out of scope until requested): ratings, notifications, analytics, impact page, group orders, rewards.

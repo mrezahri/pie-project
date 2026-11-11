@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock the server-function layer: these tests exercise the rendered storefront,
@@ -57,6 +57,7 @@ import {
   getMyOrders,
   getPickupQueue,
   getStudentBreaks,
+  placeOrder,
 } from "@/lib/breakbite.functions";
 import { toast } from "sonner";
 import { BreakBite } from "@/routes/index";
@@ -226,5 +227,50 @@ describe("Auth flow", () => {
 
     await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("Cart & checkout", () => {
+  async function addFirstItemToCart() {
+    renderApp();
+    await screen.findByRole("heading", { name: /Ta pause, sans la queue/ });
+    fireEvent.click(screen.getAllByRole("button", { name: /Découvrir le menu/ })[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Ajouter" }));
+    // The header cart button and the mobile-nav cart button share a label.
+    fireEvent.click(screen.getAllByRole("button", { name: "Mon sac" })[0]!);
+    return screen.findByRole("dialog", { name: "Mon sac" });
+  }
+
+  it("shows the item and total in the cart drawer", async () => {
+    const drawer = await addFirstItemToCart();
+    expect(within(drawer).getByText("Msemen")).toBeVisible();
+    expect(within(drawer).getByText("8.00 MAD")).toBeVisible();
+  });
+
+  it("places an order for a signed-in student", async () => {
+    vi.mocked(getMyAccount).mockResolvedValue({
+      userId: "u1",
+      profile: {
+        display_name: "Sara",
+        class_tag: "DEV101",
+        phone: null,
+        shop_id: null,
+        student_id: "CIN123",
+      },
+      roles: ["student"],
+    } as never);
+    vi.mocked(getStudentBreaks).mockResolvedValue([BREAK] as never);
+
+    const drawer = await addFirstItemToCart();
+    const place = within(drawer).getByRole("button", { name: /Commander/ });
+    await waitFor(() => expect(place).toBeEnabled());
+    fireEvent.click(place);
+
+    await waitFor(() => expect(vi.mocked(placeOrder)).toHaveBeenCalledTimes(1));
+    const call = vi.mocked(placeOrder).mock.calls[0]![0] as {
+      data: { breakId: string; items: Array<{ itemId: string; quantity: number; hot: boolean }> };
+    };
+    expect(call.data.breakId).toBe("break-1");
+    expect(call.data.items).toEqual([{ itemId: "msemen-01", quantity: 1, hot: false }]);
   });
 });
