@@ -8,3 +8,5 @@ data
 *.db-*
 .dev.vars
 .env
+backups
+.breakbite-secrets.env

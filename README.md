@@ -86,6 +86,19 @@ pnpm run build
 
 `.github/workflows/ci.yml` runs all four on every push and pull request.
 
+## Database backup
+
+The whole backend is one SQLite file, so backups are a single command:
+
+```bash
+pnpm run db:info                        # path, size, row counts
+pnpm run db:backup                      # -> backups/breakbite-<timestamp>.db
+pnpm run db:restore backups/<file>.db   # replaces the live database
+```
+
+Backups use SQLite's `VACUUM INTO`, so they are consistent even while the app
+is running. See `DEPLOYMENT.md` for deploying with a persistent volume.
+
 ## Legacy directories
 
 `supabase/` and `drizzle/` are the original Lovable Cloud schema history. The

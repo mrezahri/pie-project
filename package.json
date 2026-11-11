@@ -15,7 +15,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "start": "node .output/server/index.mjs",
-    "db:grant-role": "node scripts/grant-role.mjs"
+    "db:grant-role": "node scripts/grant-role.mjs",
+    "db:backup": "node scripts/backup-db.mjs backup",
+    "db:restore": "node scripts/backup-db.mjs restore",
+    "db:info": "node scripts/backup-db.mjs info"
   },
   "overrides": {
     "rolldown": "1.2.1"

@@ -26,6 +26,10 @@ data/
 *.db-shm
 *.db-wal
 
+# Local database backups and deploy secrets
+backups/
+.breakbite-secrets.env
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

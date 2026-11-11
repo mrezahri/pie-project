@@ -11,4 +11,7 @@
 - [x] Add `pnpm run typecheck` and a CI workflow (typecheck + lint + test + build).
 - [x] Fix the storefront crashes from unimported `isValidMenuPrice` / `isValidCutoffMinutes` helpers.
 - [x] Replace the process-wide unlock throttle with a per-account rate limiter.
-- [ ] Persist the SQLite file on Cloud Run (attach a volume at `/data`) before relying on production data.
+- [x] Generate and persist `BREAKBITE_ADMIN_CODE` / `BREAKBITE_SHOP_DEFAULT_CODE` in `deploy.sh` (saved to `.breakbite-secrets.env`).
+- [x] Add `docker-compose.yml` with a persistent named volume, and document Cloud Run persistence options in `DEPLOYMENT.md`.
+- [x] Add `scripts/backup-db.mjs` (`db:backup` / `db:restore` / `db:info`) for consistent SQLite snapshots.
+- [ ] Decide the production data home: Docker on a VPS with the named volume (recommended), or a Filestore mount on Cloud Run. Do not rely on the ephemeral Cloud Run filesystem for real data.

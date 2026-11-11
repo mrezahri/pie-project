@@ -59,14 +59,48 @@ IMAGE="gcr.io/$PROJECT/breakbite"
 echo "==> Building container image: $IMAGE"
 "$GCLOUD" builds submit "$REPO_DIR" --tag "$IMAGE"
 
-# 5) Deploy to Cloud Run.
+# 5) Secrets — admin unlock code + the shop panel's default password.
+#
+# Both are generated once and remembered in .breakbite-secrets.env (gitignored)
+# so re-deploys keep the same values. Override by exporting ADMIN_CODE /
+# SHOP_CODE before running, or edit that file.
+SECRETS_FILE="$REPO_DIR/.breakbite-secrets.env"
+if [ -f "$SECRETS_FILE" ]; then
+  # shellcheck disable=SC1090
+  . "$SECRETS_FILE"
+fi
+
+gen_code() {
+  # Uppercase A–Z / 2–9 (no easily confused 0/O/1/I/L), no external tools needed.
+  LC_ALL=C tr -dc 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' </dev/urandom | head -c "$1"
+}
+
+CHANGED=0
+if [ -z "${ADMIN_CODE:-}" ]; then
+  ADMIN_CODE="$(gen_code 4)-$(gen_code 4)"
+  CHANGED=1
+fi
+if [ -z "${SHOP_CODE:-}" ]; then
+  SHOP_CODE="$(gen_code 12)"
+  CHANGED=1
+fi
+if [ "$CHANGED" = "1" ] || [ ! -f "$SECRETS_FILE" ]; then
+  umask 077
+  cat >"$SECRETS_FILE" <<EOF
+# BreakBite deploy secrets — keep this file private (gitignored).
+# Delete it to have deploy.sh generate fresh codes on the next run.
+ADMIN_CODE=$ADMIN_CODE
+SHOP_CODE=$SHOP_CODE
+EOF
+fi
+
+# 6) Deploy to Cloud Run.
 #
 # --max-instances 1 is required: the app keeps its database and its unlock
 # throttle in-process, so more than one instance would serve diverging data.
-# Optional secrets: set ADMIN_CODE / SHOP_CODE in your shell before running.
 ENV_VARS="BREAKBITE_DB_PATH=/data/breakbite.db"
-[ -n "${ADMIN_CODE:-}" ] && ENV_VARS="$ENV_VARS,BREAKBITE_ADMIN_CODE=$ADMIN_CODE"
-[ -n "${SHOP_CODE:-}" ] && ENV_VARS="$ENV_VARS,BREAKBITE_SHOP_DEFAULT_CODE=$SHOP_CODE"
+ENV_VARS="$ENV_VARS,BREAKBITE_ADMIN_CODE=$ADMIN_CODE"
+ENV_VARS="$ENV_VARS,BREAKBITE_SHOP_DEFAULT_CODE=$SHOP_CODE"
 
 echo "==> Deploying to Cloud Run ($REGION)..."
 "$GCLOUD" run deploy breakbite \
@@ -86,4 +120,9 @@ echo ""
 echo "=============================================================="
 echo "  BreakBite is LIVE — share this link with your teacher:"
 echo "  $URL"
+echo ""
+echo "  Sign in with an @ofppt-edu.ma account, then:"
+echo "    • Admin panel: press Ctrl+Shift+A and enter:  $ADMIN_CODE"
+echo "    • Shop panel:  type \"shop\", pick a shop, enter: $SHOP_CODE"
+echo "  (both saved in .breakbite-secrets.env)"
 echo "=============================================================="
