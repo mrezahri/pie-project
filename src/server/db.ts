@@ -22,7 +22,7 @@ export function newId(): string {
 }
 
 export function dbFile(): string {
-  const configured = process.env.BREAKBITE_DB_PATH?.trim();
+  const configured = process.env["BREAKBITE_DB_PATH"]?.trim();
   if (configured) return resolve(configured);
   return join(process.cwd(), "data", "breakbite.db");
 }

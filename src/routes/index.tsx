@@ -84,6 +84,7 @@ import {
   type FoodTag,
   type MenuItem,
 } from "@/lib/breakbite-menu";
+import { isValidCutoffMinutes, isValidMenuPrice } from "@/lib/breakbite-rules";
 import lunchPhoto from "@/assets/breakbite-lunch.jpg";
 
 type Language = "fr" | "en" | "ar";

@@ -115,10 +115,11 @@ describe("BreakBite auth backend", () => {
   });
 
   it("unlocks admin with the secret code and rejects wrong codes", () => {
-    process.env.BREAKBITE_ADMIN_CODE = "TEST-CODE";
+    process.env["BREAKBITE_ADMIN_CODE"] = "TEST-CODE";
     const created = createUser("admin-unlock@ofppt-edu.ma", "password-12345", "Admin Unlock");
     expect(created.ok).toBe(true);
-    const userId = created.user!.id;
+    if (!created.ok) throw new Error(created.error);
+    const userId = created.user.id;
 
     expect(() => unlockAdminWithCode(userId, "WRONG-CODE")).toThrow();
     const accountBefore = getAccountData(userId);
@@ -128,13 +129,14 @@ describe("BreakBite auth backend", () => {
     const accountAfter = getAccountData(userId);
     expect(accountAfter.roles).toContain("admin");
 
-    delete process.env.BREAKBITE_ADMIN_CODE;
+    delete process.env["BREAKBITE_ADMIN_CODE"];
   });
 
   it("unlocks a shop panel with that shop's password", () => {
     const created = createUser("shop-unlock@ofppt-edu.ma", "password-12345", "Shop Unlock");
     expect(created.ok).toBe(true);
-    const userId = created.user!.id;
+    if (!created.ok) throw new Error(created.error);
+    const userId = created.user.id;
 
     expect(() => unlockShopWithCode(userId, { shopId: "dar-msemen", code: "WRONG" })).toThrowError(
       "Wrong shop password",

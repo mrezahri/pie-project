@@ -48,7 +48,7 @@ export function verifyPassword(password: string, stored: string): boolean {
 // ---------------------------------------------------------------------------
 
 export function emailVerificationRequired(): boolean {
-  return process.env.BREAKBITE_REQUIRE_EMAIL_VERIFICATION === "1";
+  return process.env["BREAKBITE_REQUIRE_EMAIL_VERIFICATION"] === "1";
 }
 
 export type SignUpOutcome =
@@ -206,7 +206,7 @@ export function purgeExpiredSessions(): void {
 /** True when the client reaches us over TLS (directly or behind a proxy like Cloud Run). */
 export function isHttpsRequest(request: Request): boolean {
   const proto = request.headers.get("x-forwarded-proto");
-  return proto ? proto.split(",")[0].trim() === "https" : request.url.startsWith("https:");
+  return proto ? proto.split(",")[0]?.trim() === "https" : request.url.startsWith("https:");
 }
 
 function cookieAttributes(maxAgeSeconds: number, secure: boolean): string {

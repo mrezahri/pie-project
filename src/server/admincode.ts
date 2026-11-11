@@ -28,7 +28,7 @@ export function adminCodePath(): string {
 
 /** Reads (or creates) the admin unlock code. */
 export function readOrCreateAdminCode(): string {
-  const fromEnv = process.env.BREAKBITE_ADMIN_CODE?.trim().toUpperCase();
+  const fromEnv = process.env["BREAKBITE_ADMIN_CODE"]?.trim().toUpperCase();
   if (fromEnv) return fromEnv;
 
   const file = adminCodePath();
@@ -39,7 +39,7 @@ export function readOrCreateAdminCode(): string {
   mkdirSync(dirname(file), { recursive: true });
   const bytes = randomBytes(8);
   let raw = "";
-  for (let index = 0; index < 8; index += 1) raw += ALPHABET[bytes[index] % ALPHABET.length];
+  for (let index = 0; index < 8; index += 1) raw += ALPHABET[bytes[index]! % ALPHABET.length];
   const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
   writeFileSync(file, code, { mode: 0o600 });
   console.info(`[BreakBite] Admin unlock code: ${code} (saved to ${file})`);

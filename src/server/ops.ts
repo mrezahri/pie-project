@@ -183,7 +183,7 @@ export function getAccountData(userId: string): AccountData {
 /** Port of claim_student_account: links a signed-in account to an allowlisted national ID. */
 export function claimStudent(
   userId: string,
-  input: { studentId: string; displayName: string; classTag: string; phone?: string },
+  input: { studentId: string; displayName: string; classTag: string; phone?: string | undefined },
 ): void {
   tx(() => {
     const db = getDb();
@@ -963,7 +963,7 @@ export function saveBreakTime(
  * the admin role can only be obtained through the secret unlock code. */
 export function assignStaff(
   userId: string,
-  input: { targetUserId: string; role: Role; shopId?: string },
+  input: { targetUserId: string; role: Role; shopId?: string | undefined },
 ): void {
   tx(() => {
     if (!hasRole(userId, "admin")) throw new Error("Admin access required");

@@ -20,7 +20,7 @@ const MAX_LENGTH = 64;
 
 /** Password every shop gets until the admin changes it. */
 export function defaultShopCode(): string {
-  return (process.env.BREAKBITE_SHOP_DEFAULT_CODE?.trim() || "mrezahri").toUpperCase();
+  return (process.env["BREAKBITE_SHOP_DEFAULT_CODE"]?.trim() || "mrezahri").toUpperCase();
 }
 
 export function shopCodesPath(): string {
