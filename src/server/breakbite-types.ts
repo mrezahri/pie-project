@@ -17,9 +17,19 @@ export type MenuItemData = {
   heatable: boolean;
   active: boolean;
   halal: boolean;
+  image_url: string | null;
+  description: string | null;
+  description_fr: string | null;
+  description_ar: string | null;
 };
 
-export type ShopData = { id: string; name: string; cutoff_minutes: number };
+export type ShopData = {
+  id: string;
+  name: string;
+  cutoff_minutes: number;
+  tagline?: string | null;
+  image_url?: string | null;
+};
 
 export type InventoryData = { item_id: string; break_id: string; stock: number };
 
@@ -47,8 +57,10 @@ export type AccountData = {
     phone: string | null;
     shop_id: string | null;
     student_id: string | null;
+    locale: string | null;
   } | null;
   roles: Role[];
+  favorites: string[];
 };
 
 export type MyOrderData = {
@@ -59,6 +71,14 @@ export type MyOrderData = {
   total: number;
   created_at: string;
   break: { id: string; label: string; starts_at: string } | null;
+  accepted_at: string | null;
+  preparing_at: string | null;
+  ready_at: string | null;
+  dispatched_at: string | null;
+  at_stand_at: string | null;
+  picked_up_at: string | null;
+  cancelled_at: string | null;
+  events: Array<{ status: string; created_at: string; note: string | null }>;
   items: Array<{
     order_id: string;
     item_id: string;
@@ -93,6 +113,33 @@ export type PickupQueueData = {
   total: number;
 };
 
+export type AdminStats = {
+  ordersTotal: number;
+  ordersActive: number;
+  ordersToday: number;
+  revenueTotal: number;
+  revenueToday: number;
+  averageOrder: number;
+  students: number;
+  accounts: number;
+  shops: number;
+  activeShops: number;
+  lowStockItems: number;
+};
+
+export type AdminOrderData = {
+  id: string;
+  pickup_code: string;
+  status: string;
+  total: number;
+  created_at: string;
+  student_name: string;
+  class_tag: string;
+  break_label: string | null;
+  item_count: number;
+  shop_count: number;
+};
+
 export type AdminData = {
   shops: Array<{
     id: string;
@@ -101,6 +148,8 @@ export type AdminData = {
     halal_approved: boolean;
     contract_approved: boolean;
     cutoff_minutes: number;
+    tagline: string | null;
+    image_url: string | null;
   }>;
   students: Array<{
     student_id: string;
@@ -126,6 +175,32 @@ export type AdminData = {
     shop_id: string | null;
     roles: Role[];
   }>;
+  products: MenuItemData[];
+  orders: AdminOrderData[];
+  stats: AdminStats;
+  auditLogs: Array<{
+    id: string;
+    action: string;
+    entity_type: string;
+    entity_id: string | null;
+    detail: string | null;
+    created_at: string;
+    actor_name: string | null;
+  }>;
+  settings: Array<{ key: string; value: string; updated_at: string }>;
+};
+
+export type ShopWorkspaceData = {
+  shops: ShopData[];
+  selectedShop: ShopData | null;
+  orders: ShopQueueData[];
+  stats: {
+    openOrders: number;
+    accepted: number;
+    ready: number;
+    revenueToday: number;
+    itemCount: number;
+  };
 };
 
 export type OrderReceipt = {

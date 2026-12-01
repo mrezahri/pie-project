@@ -18,6 +18,10 @@ export type DatabaseMenuItem = {
   heatable: boolean;
   active: boolean;
   halal: boolean;
+  image_url: string | null;
+  description: string | null;
+  description_fr: string | null;
+  description_ar: string | null;
 };
 
 export type BreakRow = {

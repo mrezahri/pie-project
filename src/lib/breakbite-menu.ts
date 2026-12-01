@@ -14,6 +14,10 @@ export type MenuItem = {
   heatable: boolean;
   hotExtra: number;
   stock: number;
+  imageUrl?: string | null;
+  description?: string | null;
+  descriptionFr?: string | null;
+  descriptionAr?: string | null;
 };
 export const menuItems: MenuItem[] = [
   {

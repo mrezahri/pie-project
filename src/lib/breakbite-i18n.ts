@@ -95,6 +95,32 @@ export type Copy = {
   shopPassword: string;
   enterShop: string;
   shopUnlocked: string;
+  dashboard: string;
+  favorites: string;
+  noFavorites: string;
+  noFavoritesHint: string;
+  details: string;
+  addToBag: string;
+  ingredientsNote: string;
+  history: string;
+  timeline: string;
+  revenue: string;
+  ordersToday: string;
+  averageOrder: string;
+  lowStock: string;
+  activity: string;
+  saved: string;
+  unsaved: string;
+  products: string;
+  noOrders: string;
+  noOrdersHint: string;
+  openMenu: string;
+  account: string;
+  browseAll: string;
+  from: string;
+  orderPlaced: string;
+  cancelOrder: string;
+  languagesSaved: string;
 };
 
 export const copy: Record<Language, Copy> = {
@@ -191,6 +217,32 @@ export const copy: Record<Language, Copy> = {
     shopPassword: "Shop password",
     enterShop: "Enter shop panel",
     shopUnlocked: "Shop unlocked",
+    dashboard: "My space",
+    favorites: "Saved dishes",
+    noFavorites: "Nothing saved yet",
+    noFavoritesHint: "Tap the heart on a dish to keep it here for later.",
+    details: "Dish details",
+    addToBag: "Add to bag",
+    ingredientsNote: "The shop has not published ingredients or allergens for this dish yet.",
+    history: "Order history",
+    timeline: "Progress",
+    revenue: "Revenue",
+    ordersToday: "Orders today",
+    averageOrder: "Average order",
+    lowStock: "Low stock",
+    activity: "Recent activity",
+    saved: "Saved",
+    unsaved: "Removed from saved",
+    products: "Products",
+    noOrders: "No orders yet",
+    noOrdersHint: "Your first order will appear here as soon as you place it.",
+    openMenu: "Open the menu",
+    account: "Account",
+    browseAll: "Browse all dishes",
+    from: "from",
+    orderPlaced: "Order placed",
+    cancelOrder: "Cancel order",
+    languagesSaved: "Language saved",
   },
   fr: {
     home: "Accueil",
@@ -286,6 +338,33 @@ export const copy: Record<Language, Copy> = {
     shopPassword: "Mot de passe boutique",
     enterShop: "Entrer dans l'espace boutique",
     shopUnlocked: "Boutique déverrouillée",
+    dashboard: "Mon espace",
+    favorites: "Plats enregistrés",
+    noFavorites: "Rien d’enregistré",
+    noFavoritesHint: "Touche le cœur d’un plat pour le retrouver ici.",
+    details: "Détails du plat",
+    addToBag: "Ajouter au sac",
+    ingredientsNote:
+      "La boutique n’a pas encore publié les ingrédients ni les allergènes de ce plat.",
+    history: "Historique des commandes",
+    timeline: "Progression",
+    revenue: "Chiffre d’affaires",
+    ordersToday: "Commandes du jour",
+    averageOrder: "Panier moyen",
+    lowStock: "Stock faible",
+    activity: "Activité récente",
+    saved: "Enregistré",
+    unsaved: "Retiré des favoris",
+    products: "Produits",
+    noOrders: "Aucune commande",
+    noOrdersHint: "Ta première commande apparaîtra ici.",
+    openMenu: "Ouvrir le menu",
+    account: "Compte",
+    browseAll: "Voir tous les plats",
+    from: "dès",
+    orderPlaced: "Commande passée",
+    cancelOrder: "Annuler la commande",
+    languagesSaved: "Langue enregistrée",
   },
   ar: {
     home: "الرئيسية",
@@ -380,5 +459,31 @@ export const copy: Record<Language, Copy> = {
     shopPassword: "كلمة مرور المتجر",
     enterShop: "دخول لوحة المتجر",
     shopUnlocked: "تم فتح المتجر",
+    dashboard: "مساحتي",
+    favorites: "الأطباق المحفوظة",
+    noFavorites: "لا يوجد شيء محفوظ",
+    noFavoritesHint: "اضغط على القلب لحفظ الطبق هنا.",
+    details: "تفاصيل الطبق",
+    addToBag: "أضف إلى الحقيبة",
+    ingredientsNote: "لم ينشر المتجر المكونات أو مسببات الحساسية لهذا الطبق بعد.",
+    history: "سجل الطلبات",
+    timeline: "التقدم",
+    revenue: "الإيرادات",
+    ordersToday: "طلبات اليوم",
+    averageOrder: "متوسط الطلب",
+    lowStock: "مخزون منخفض",
+    activity: "النشاط الأخير",
+    saved: "تم الحفظ",
+    unsaved: "تمت الإزالة من المحفوظات",
+    products: "المنتجات",
+    noOrders: "لا توجد طلبات",
+    noOrdersHint: "سيظهر طلبك الأول هنا.",
+    openMenu: "افتح القائمة",
+    account: "الحساب",
+    browseAll: "تصفح كل الأطباق",
+    from: "ابتداءً من",
+    orderPlaced: "تم تقديم الطلب",
+    cancelOrder: "إلغاء الطلب",
+    languagesSaved: "تم حفظ اللغة",
   },
 };

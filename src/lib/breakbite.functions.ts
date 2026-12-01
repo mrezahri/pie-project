@@ -19,6 +19,8 @@ import type { Role } from "@/server/db";
 import type {
   AccountData,
   AdminData,
+  AdminOrderData,
+  AdminStats,
   BreakData,
   MenuData,
   MenuItemData,
@@ -26,11 +28,14 @@ import type {
   PickupQueueData,
   ShopData,
   ShopQueueData,
+  ShopWorkspaceData,
 } from "@/server/breakbite-types";
 
 export type {
   AccountData,
   AdminData,
+  AdminOrderData,
+  AdminStats,
   BreakData,
   MenuData,
   MenuItemData,
@@ -39,6 +44,7 @@ export type {
   Role,
   ShopData,
   ShopQueueData,
+  ShopWorkspaceData,
 };
 
 type ShopStatus = "accepted" | "preparing" | "ready" | "dispatched";
@@ -190,11 +196,38 @@ export const createMenuItem = createServerFn({ method: "POST" })
       category: string;
       price: number;
       emoji: string;
+      description?: string;
+      descriptionFr?: string;
+      descriptionAr?: string;
+      imageUrl?: string;
     }) => input,
   )
   .handler(async ({ data, context }) => {
     const backend = await loadBackend();
-    backend.createMenuItem(context.user.id, data);
+    const id = backend.createMenuItem(context.user.id, data);
+    return { success: true, id };
+  });
+
+export const updateMenuItem = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(
+    (input: {
+      itemId: string;
+      name?: string;
+      nameFr?: string;
+      nameAr?: string;
+      description?: string;
+      descriptionFr?: string;
+      descriptionAr?: string;
+      imageUrl?: string;
+      heatable?: boolean;
+      hotExtra?: number;
+    }) => input,
+  )
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    const { itemId, ...rest } = data;
+    backend.updateMenuItem(context.user.id, itemId, rest);
     return { success: true };
   });
 
@@ -307,10 +340,14 @@ export const saveBreakTime = createServerFn({ method: "POST" })
 
 export const createShop = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .validator((input: { name: string }) => input)
+  .validator((input: { name: string; tagline?: string; imageUrl?: string }) => input)
   .handler(async ({ data, context }) => {
     const backend = await loadBackend();
-    return backend.createShop(context.user.id, { name: data.name });
+    return backend.createShop(context.user.id, {
+      name: data.name,
+      tagline: data.tagline,
+      imageUrl: data.imageUrl,
+    });
   });
 
 export const setShopActive = createServerFn({ method: "POST" })
@@ -353,5 +390,37 @@ export const assignStaff = createServerFn({ method: "POST" })
       role: data.role,
       shopId: data.shopId,
     });
+    return { success: true };
+  });
+
+export const saveSetting = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { key: string; value: string }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    backend.saveSetting(context.user.id, data.key, data.value);
+    return { success: true };
+  });
+
+// ---------------------------------------------------------------------------
+// Student profile preferences
+// ---------------------------------------------------------------------------
+
+export const toggleFavorite = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { itemId: string; favorite: boolean }) => input)
+  .handler(async ({ data, context }) => {
+    const backend = await loadBackend();
+    const favorite = backend.setFavorite(context.user.id, data.itemId, data.favorite);
+    return { success: true, favorite };
+  });
+
+export const saveLocale = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: { locale: string }) => input)
+  .handler(async ({ data, context }) => {
+    if (!["fr", "en", "ar"].includes(data.locale)) throw new Error("Unsupported language");
+    const backend = await loadBackend();
+    backend.saveProfileLocale(context.user.id, data.locale);
     return { success: true };
   });

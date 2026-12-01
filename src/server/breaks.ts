@@ -87,6 +87,18 @@ export function breakId(label: string, dayKey: string): string {
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
+/** `YYYY-MM-DD` for the Africa/Casablanca day containing `now`. */
+export function casablancaDayKey(now = new Date()): string {
+  const { year, month, day } = zonedDayParts(now);
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+/** UTC ISO instant of 00:00 Africa/Casablanca on the day containing `now`. */
+export function startOfCasablancaDay(now = new Date()): string {
+  const { year, month, day } = zonedDayParts(now);
+  return zonedTimeToUtcIso(year, month, day, "00:00");
+}
+
 /**
  * Lists every concrete break for the next 14 days from every active schedule
  * row in an active class group. Mirrors the old `upcoming_breaks` view.

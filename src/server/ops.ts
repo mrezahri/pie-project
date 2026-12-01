@@ -12,8 +12,9 @@
 // The status progression intentionally keeps the full chain
 // placed → accepted → preparing → ready → dispatched so the stand flow works.
 
+import { foodImageFor, shopImageFor } from "@/lib/breakbite-images";
 import { getDb, newId, nowIso, tx, type Role } from "./db";
-import { listUpcomingBreaks } from "./breaks";
+import { listUpcomingBreaks, startOfCasablancaDay } from "./breaks";
 import { checkAdminCode } from "./admincode";
 import { checkShopCode, ensureShopCodes, resetShopCode, setShopCode } from "./shopcodes";
 import { createRateLimiter } from "./rate-limit";
@@ -39,6 +40,7 @@ import type {
   PickupQueueData,
   ShopData,
   ShopQueueData,
+  ShopWorkspaceData,
 } from "./breakbite-types";
 
 const ACTIVE_ORDER_STATUSES = "status NOT IN ('picked_up','cancelled','missed')";
@@ -77,12 +79,46 @@ function requireRole(userId: string, role: Role): void {
     throw new Error(`${role === "admin" ? "Admin" : "Shop"} access required`);
 }
 
+/**
+ * Appends a non-sensitive operational event. Callers must never pass passwords,
+ * unlock codes, session tokens, or other secret material in `detail`.
+ */
+export function recordAudit(
+  actorId: string | null,
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  detail: string | null = null,
+): void {
+  getDb()
+    .prepare(
+      "INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      newId(),
+      actorId,
+      action.slice(0, 80),
+      entityType.slice(0, 40),
+      entityId,
+      detail,
+      nowIso(),
+    );
+}
+
+function recordOrderEvent(orderId: string, status: string, note: string | null = null): void {
+  getDb()
+    .prepare(
+      "INSERT INTO order_events (id, order_id, status, note, created_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(newId(), orderId, status, note, nowIso());
+}
+
 // ---------------------------------------------------------------------------
 // Menu and breaks
 // ---------------------------------------------------------------------------
 
 const menuItemColumns =
-  "id, shop_id, name, name_fr, name_ar, category, price, emoji, tags, hot_extra, heatable, active, halal";
+  "id, shop_id, name, name_fr, name_ar, category, price, emoji, tags, hot_extra, heatable, active, halal, image_url, description, description_fr, description_ar";
 
 type MenuItemRow = {
   id: string;
@@ -98,6 +134,10 @@ type MenuItemRow = {
   heatable: number;
   active: number;
   halal: number;
+  image_url: string | null;
+  description: string | null;
+  description_fr: string | null;
+  description_ar: string | null;
 };
 
 function toMenuItem(row: MenuItemRow): MenuItemData {
@@ -122,6 +162,10 @@ function toMenuItem(row: MenuItemRow): MenuItemData {
     heatable: Boolean(row.heatable),
     active: Boolean(row.active),
     halal: Boolean(row.halal),
+    image_url: row.image_url ?? foodImageFor(row.category, row.id),
+    description: row.description,
+    description_fr: row.description_fr,
+    description_ar: row.description_ar,
   };
 }
 
@@ -139,7 +183,7 @@ export function getMenuData(): MenuData {
   ).map(toMenuItem);
   const shops = db
     .prepare(
-      `SELECT id, name, cutoff_minutes FROM shops
+      `SELECT id, name, cutoff_minutes, tagline, image_url FROM shops
        WHERE active = 1 AND halal_approved = 1 AND contract_approved = 1
        ORDER BY name`,
     )
@@ -167,6 +211,37 @@ export function getProfileClassTag(userId: string): string | null {
   return row?.class_tag ?? null;
 }
 
+export function listFavoriteIds(userId: string): string[] {
+  return (
+    getDb()
+      .prepare("SELECT item_id FROM favorites WHERE user_id = ? ORDER BY created_at DESC")
+      .all(userId) as unknown as Array<{ item_id: string }>
+  ).map((row) => row.item_id);
+}
+
+/** Adds or removes a saved item. Any signed-in account can keep favourites. */
+export function setFavorite(userId: string, itemId: string, favorite: boolean): boolean {
+  return tx(() => {
+    const db = getDb();
+    const item = db
+      .prepare(
+        `SELECT m.id FROM menu_items m JOIN shops s ON s.id = m.shop_id
+         WHERE m.id = ? AND m.active = 1 AND s.active = 1`,
+      )
+      .get(itemId) as { id: string } | undefined;
+    if (!item) throw new Error("Menu item unavailable");
+    if (favorite) {
+      db.prepare(
+        "INSERT INTO favorites (user_id, item_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, item_id) DO NOTHING",
+      ).run(userId, itemId, nowIso());
+    } else {
+      db.prepare("DELETE FROM favorites WHERE user_id = ? AND item_id = ?").run(userId, itemId);
+    }
+    recordAudit(userId, favorite ? "favorite.add" : "favorite.remove", "menu_item", itemId);
+    return favorite;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Accounts
 // ---------------------------------------------------------------------------
@@ -175,10 +250,21 @@ export function getAccountData(userId: string): AccountData {
   const db = getDb();
   const profile = db
     .prepare(
-      "SELECT display_name, class_tag, phone, shop_id, student_id FROM profiles WHERE id = ?",
+      "SELECT display_name, class_tag, phone, shop_id, student_id, locale FROM profiles WHERE id = ?",
     )
     .get(userId) as AccountData["profile"] | undefined;
-  return { userId, profile: profile ?? null, roles: listRoles(userId) };
+  return {
+    userId,
+    profile: profile ?? null,
+    roles: listRoles(userId),
+    favorites: listFavoriteIds(userId),
+  };
+}
+
+export function saveProfileLocale(userId: string, locale: string): void {
+  getDb()
+    .prepare("UPDATE profiles SET locale = ?, updated_at = ? WHERE id = ?")
+    .run(locale, nowIso(), userId);
 }
 
 /** Port of claim_student_account: links a signed-in account to an allowlisted national ID. */
@@ -362,16 +448,18 @@ export function createOrder(
 
     const orderId = newId();
     db.prepare(
-      "INSERT INTO orders (id, student_id, break_id, pickup_code, idempotency_key, status, total, created_at) VALUES (?, ?, ?, ?, ?, 'placed', ?, ?)",
+      "INSERT INTO orders (id, student_id, break_id, break_label, pickup_code, idempotency_key, status, total, created_at) VALUES (?, ?, ?, ?, ?, ?, 'placed', ?, ?)",
     ).run(
       orderId,
       userId,
       breakId,
+      breakRow.label,
       pickupCode,
       idempotencyKey,
       Math.round(total * 100) / 100,
       nowIso(),
     );
+    recordOrderEvent(orderId, "placed", `Order placed for ${breakRow.label}`);
 
     const insertItem = db.prepare(
       "INSERT INTO order_items (id, order_id, item_id, shop_id, quantity, hot, unit_price) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -407,9 +495,13 @@ export function getMyOrders(userId: string): MyOrderData[] {
   const db = getDb();
   const orders = db
     .prepare(
-      "SELECT id, break_id, pickup_code, status, total, created_at FROM orders WHERE student_id = ? ORDER BY created_at DESC LIMIT 50",
+      `SELECT id, break_id, break_label, pickup_code, status, total, created_at,
+              accepted_at, preparing_at, ready_at, dispatched_at, at_stand_at, picked_up_at, cancelled_at
+       FROM orders WHERE student_id = ? ORDER BY created_at DESC LIMIT 50`,
     )
-    .all(userId) as unknown as Array<Omit<MyOrderData, "break" | "items">>;
+    .all(userId) as unknown as Array<
+    Omit<MyOrderData, "break" | "items" | "events"> & { break_label: string | null }
+  >;
   if (!orders.length) return [];
 
   const ids = orders.map((order) => order.id);
@@ -420,15 +512,37 @@ export function getMyOrders(userId: string): MyOrderData[] {
        WHERE order_id IN (${placeholders})`,
     )
     .all(...ids) as unknown as MyOrderData["items"];
+  const eventRows = db
+    .prepare(
+      `SELECT order_id, status, note, created_at FROM order_events
+       WHERE order_id IN (${placeholders}) ORDER BY created_at`,
+    )
+    .all(...ids) as unknown as Array<{
+    order_id: string;
+    status: string;
+    note: string | null;
+    created_at: string;
+  }>;
   const breakLabels = new Map(
     listUpcomingBreaks().map((entry) => [
       entry.id,
       { id: entry.id, label: entry.label, starts_at: entry.starts_at },
     ]),
   );
+  const eventsByOrder = new Map<string, MyOrderData["events"]>();
+  for (const event of eventRows) {
+    const bucket = eventsByOrder.get(event.order_id) ?? [];
+    bucket.push({ status: event.status, note: event.note, created_at: event.created_at });
+    eventsByOrder.set(event.order_id, bucket);
+  }
   return orders.map((order) => ({
     ...order,
-    break: breakLabels.get(order.break_id) ?? null,
+    break:
+      breakLabels.get(order.break_id) ??
+      (order.break_label
+        ? { id: order.break_id, label: order.break_label, starts_at: order.created_at }
+        : null),
+    events: eventsByOrder.get(order.id) ?? [],
     items: items.filter((line) => line.order_id === order.id),
   }));
 }
@@ -455,7 +569,11 @@ export function cancelOrder(userId: string, orderId: string): void {
        WHERE break_id = ? AND item_id IN (SELECT item_id FROM order_items WHERE order_id = ?)`,
     ).run(orderId, order.break_id, orderId);
     db.prepare("UPDATE suborders SET status = 'cancelled' WHERE order_id = ?").run(orderId);
-    db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(orderId);
+    db.prepare("UPDATE orders SET status = 'cancelled', cancelled_at = ? WHERE id = ?").run(
+      nowIso(),
+      orderId,
+    );
+    recordOrderEvent(orderId, "cancelled", "Cancelled before preparation started");
   });
 }
 
@@ -463,10 +581,7 @@ export function cancelOrder(userId: string, orderId: string): void {
 // Shop workspace
 // ---------------------------------------------------------------------------
 
-export function getShopQueueData(
-  userId: string,
-  shopId?: string,
-): { shops: ShopData[]; selectedShop: ShopData | null; orders: ShopQueueData[] } {
+export function getShopQueueData(userId: string, shopId?: string): ShopWorkspaceData {
   const db = getDb();
   const profile = db.prepare("SELECT shop_id FROM profiles WHERE id = ?").get(userId) as
     { shop_id: string | null } | undefined;
@@ -476,7 +591,9 @@ export function getShopQueueData(
   if (!isAdmin && !isShop) throw new Error("Shop access required");
 
   const shops = db
-    .prepare("SELECT id, name, cutoff_minutes FROM shops WHERE active = 1 ORDER BY name")
+    .prepare(
+      "SELECT id, name, cutoff_minutes, tagline, image_url FROM shops WHERE active = 1 ORDER BY name",
+    )
     .all() as unknown as ShopData[];
   const targetShopId = isAdmin ? shopId : (profile?.shop_id ?? undefined);
   const accessible = shops.filter(
@@ -484,8 +601,36 @@ export function getShopQueueData(
       (isAdmin || shop.id === profile?.shop_id) && (!targetShopId || shop.id === targetShopId),
   );
   const selectedShop = accessible[0] ?? null;
-  if (!selectedShop) return { shops: accessible, selectedShop: null, orders: [] };
-  return { shops: accessible, selectedShop, orders: shopOrderQueue(userId, selectedShop.id) };
+  if (!selectedShop) {
+    return {
+      shops: accessible,
+      selectedShop: null,
+      orders: [],
+      stats: { openOrders: 0, accepted: 0, ready: 0, revenueToday: 0, itemCount: 0 },
+    };
+  }
+  const orders = shopOrderQueue(userId, selectedShop.id);
+  const startOfDay = startOfCasablancaDay();
+  const today = db
+    .prepare(
+      `SELECT COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS revenue,
+              COALESCE(SUM(oi.quantity), 0) AS items
+       FROM order_items oi JOIN orders o ON o.id = oi.order_id
+       WHERE oi.shop_id = ? AND o.created_at >= ? AND o.status <> 'cancelled'`,
+    )
+    .get(selectedShop.id, startOfDay) as { revenue: number; items: number };
+  return {
+    shops: accessible,
+    selectedShop,
+    orders,
+    stats: {
+      openOrders: orders.length,
+      accepted: orders.filter((order) => order.suborder_status === "accepted").length,
+      ready: orders.filter((order) => order.suborder_status === "ready").length,
+      revenueToday: Number(today.revenue),
+      itemCount: Number(today.items),
+    },
+  };
 }
 
 /** Port of shop_order_queue. */
@@ -498,7 +643,7 @@ function shopOrderQueue(userId: string, shopId: string): ShopQueueData[] {
     .prepare(
       `SELECT so.id AS suborder_id, so.status AS suborder_status, o.id AS order_id,
               o.pickup_code, o.status AS order_status, o.total, o.created_at,
-              p.display_name AS student_name, p.class_tag, o.break_id
+              p.display_name AS student_name, p.class_tag, o.break_id, o.break_label
        FROM suborders so
        JOIN orders o ON o.id = so.order_id
        JOIN profiles p ON p.id = o.student_id
@@ -516,6 +661,7 @@ function shopOrderQueue(userId: string, shopId: string): ShopQueueData[] {
     student_name: string | null;
     class_tag: string | null;
     break_id: string;
+    break_label: string | null;
   }>;
   if (!rows.length) return [];
 
@@ -556,7 +702,7 @@ function shopOrderQueue(userId: string, shopId: string): ShopQueueData[] {
     suborder_status: row.suborder_status,
     student_name: row.student_name ?? "",
     class_tag: row.class_tag ?? "",
-    break_label: breakLabels.get(row.break_id) ?? null,
+    break_label: row.break_label ?? breakLabels.get(row.break_id) ?? null,
     items: itemsByOrder.get(row.order_id) ?? [],
     total: Number(row.total),
   }));
@@ -592,9 +738,24 @@ export function updateShopOrder(userId: string, suborderId: string, status: stri
       )
       .get(suborder.order_id);
     const nextStatus = pending ? "preparing" : "dispatched";
+    const stamp = nowIso();
+    const stampColumn =
+      status === "accepted"
+        ? "accepted_at"
+        : status === "preparing"
+          ? "preparing_at"
+          : status === "ready"
+            ? "ready_at"
+            : status === "dispatched"
+              ? "dispatched_at"
+              : null;
     db.prepare(
-      `UPDATE orders SET status = ? WHERE id = ? AND status NOT IN ('at_stand','picked_up','cancelled')`,
-    ).run(nextStatus, suborder.order_id);
+      `UPDATE orders SET status = ?${stampColumn ? `, ${stampColumn} = ?` : ""}
+       WHERE id = ? AND status NOT IN ('at_stand','picked_up','cancelled')`,
+    ).run(
+      ...(stampColumn ? [nextStatus, stamp, suborder.order_id] : [nextStatus, suborder.order_id]),
+    );
+    recordOrderEvent(suborder.order_id, status, `Shop marked ${status}`);
   });
 }
 
@@ -639,8 +800,12 @@ export function createMenuItem(
     category: string;
     price: number;
     emoji: string;
+    description?: string | undefined;
+    descriptionFr?: string | undefined;
+    descriptionAr?: string | undefined;
+    imageUrl?: string | undefined;
   },
-): void {
+): string {
   requireRole(userId, "admin");
   const db = getDb();
   const { name, nameFr, nameAr, category, price, emoji, shopId } = input;
@@ -652,12 +817,14 @@ export function createMenuItem(
   const shop = db.prepare("SELECT id FROM shops WHERE id = ?").get(shopId) as
     { id: string } | undefined;
   if (!shop) throw new Error("Choose a valid partner shop");
+  const id = `item-${newId()}`;
   db.prepare(
     `INSERT INTO menu_items
-      (id, shop_id, name, name_fr, name_ar, category, price, emoji, tags, hot_extra, heatable, active, halal, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', 0, 0, 1, 1, ?)`,
+      (id, shop_id, name, name_fr, name_ar, category, price, emoji, tags, hot_extra, heatable, active, halal,
+       image_url, description, description_fr, description_ar, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', 0, 0, 1, 1, ?, ?, ?, ?, ?)`,
   ).run(
-    `item-${newId()}`,
+    id,
     shopId,
     name.trim(),
     nameFr.trim(),
@@ -665,8 +832,85 @@ export function createMenuItem(
     category,
     price,
     emoji.trim().slice(0, 8) || "🍽️",
+    cleanImageUrl(input.imageUrl) ?? foodImageFor(category, id),
+    cleanText(input.description, 400),
+    cleanText(input.descriptionFr, 400),
+    cleanText(input.descriptionAr, 400),
     nowIso(),
   );
+  recordAudit(userId, "product.create", "menu_item", id, name.trim());
+  return id;
+}
+
+/** Only same-origin uploaded paths or https URLs are accepted; no data: or file: URLs. */
+function cleanImageUrl(value: string | undefined | null): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/images/") || trimmed.startsWith("/uploads/"))
+    return trimmed.slice(0, 300);
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol === "https:") return url.toString().slice(0, 300);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function cleanText(value: string | undefined | null, max: number): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, max);
+}
+
+/** Edits an existing product. Admins only; shop staff use the price endpoint. */
+export function updateMenuItem(
+  userId: string,
+  itemId: string,
+  input: {
+    name?: string | undefined;
+    nameFr?: string | undefined;
+    nameAr?: string | undefined;
+    description?: string | undefined;
+    descriptionFr?: string | undefined;
+    descriptionAr?: string | undefined;
+    imageUrl?: string | undefined;
+    heatable?: boolean | undefined;
+    hotExtra?: number | undefined;
+  },
+): void {
+  requireRole(userId, "admin");
+  const db = getDb();
+  const item = db.prepare("SELECT * FROM menu_items WHERE id = ?").get(itemId) as
+    (MenuItemRow & { shop_id: string }) | undefined;
+  if (!item) throw new Error("Menu item unavailable");
+  const heatable = input.heatable ?? Boolean(item.heatable);
+  const hotExtra = input.hotExtra ?? Number(item.hot_extra);
+  if (heatable && !isValidHotExtra(hotExtra)) {
+    throw new Error("Heated price extra must be between 2 and 5 MAD");
+  }
+  const nextHotExtra = heatable ? hotExtra : 0;
+  if (Number(item.price) + nextHotExtra > MAX_MENU_PRICE_MAD) {
+    throw new Error("Heated item total cannot exceed 20 MAD");
+  }
+  const nextName = cleanText(input.name, 80) ?? item.name;
+  db.prepare(
+    `UPDATE menu_items SET name = ?, name_fr = ?, name_ar = ?, description = ?,
+       description_fr = ?, description_ar = ?, image_url = ?, heatable = ?, hot_extra = ?
+     WHERE id = ?`,
+  ).run(
+    nextName,
+    cleanText(input.nameFr, 80) ?? item.name_fr,
+    cleanText(input.nameAr, 80) ?? item.name_ar,
+    input.description === undefined ? item.description : cleanText(input.description, 400),
+    input.descriptionFr === undefined ? item.description_fr : cleanText(input.descriptionFr, 400),
+    input.descriptionAr === undefined ? item.description_ar : cleanText(input.descriptionAr, 400),
+    input.imageUrl === undefined ? item.image_url : cleanImageUrl(input.imageUrl),
+    heatable ? 1 : 0,
+    nextHotExtra,
+    itemId,
+  );
+  recordAudit(userId, "product.update", "menu_item", itemId, nextName);
 }
 
 export function setMenuItemActive(userId: string, itemId: string, active: boolean): void {
@@ -675,6 +919,7 @@ export function setMenuItemActive(userId: string, itemId: string, active: boolea
     .prepare("UPDATE menu_items SET active = ? WHERE id = ?")
     .run(active ? 1 : 0, itemId);
   if (result.changes === 0) throw new Error("Could not update this product");
+  recordAudit(userId, active ? "product.publish" : "product.unpublish", "menu_item", itemId);
 }
 
 export function saveItemStock(
@@ -708,6 +953,26 @@ export function saveShopCutoff(userId: string, shopId: string, cutoffMinutes: nu
     .prepare("UPDATE shops SET cutoff_minutes = ? WHERE id = ?")
     .run(cutoffMinutes, shopId);
   if (result.changes === 0) throw new Error("Could not save this order cutoff");
+  recordAudit(userId, "shop.cutoff", "shop", shopId, String(cutoffMinutes));
+}
+
+// ---------------------------------------------------------------------------
+// Operator settings (typed key/value store)
+// ---------------------------------------------------------------------------
+
+const SETTINGS_KEYS = new Set(["campus_name", "campus_city", "currency", "order_cap_mad"]);
+
+export function saveSetting(userId: string, key: string, value: string): void {
+  requireRole(userId, "admin");
+  if (!SETTINGS_KEYS.has(key)) throw new Error("Unknown setting");
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 120) throw new Error("Setting value must be 1–120 characters");
+  getDb()
+    .prepare(
+      "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    )
+    .run(key, trimmed, nowIso());
+  recordAudit(userId, "settings.update", "setting", key);
 }
 
 // ---------------------------------------------------------------------------
@@ -722,7 +987,7 @@ export function getPickupQueue(userId: string): PickupQueueData[] {
   const db = getDb();
   const orders = db
     .prepare(
-      `SELECT o.id AS order_id, o.pickup_code, o.status, o.total, o.break_id,
+      `SELECT o.id AS order_id, o.pickup_code, o.status, o.total, o.break_id, o.break_label,
               p.display_name AS student_name, p.class_tag
        FROM orders o JOIN profiles p ON p.id = o.student_id
        WHERE o.status IN ('dispatched', 'at_stand')
@@ -734,6 +999,7 @@ export function getPickupQueue(userId: string): PickupQueueData[] {
     status: string;
     total: number;
     break_id: string;
+    break_label: string | null;
     student_name: string | null;
     class_tag: string | null;
   }>;
@@ -769,7 +1035,7 @@ export function getPickupQueue(userId: string): PickupQueueData[] {
     status: order.status,
     student_name: order.student_name ?? "",
     class_tag: order.class_tag ?? "",
-    break_label: breakLabels.get(order.break_id) ?? null,
+    break_label: order.break_label ?? breakLabels.get(order.break_id) ?? null,
     items: itemsByOrder.get(order.order_id) ?? [],
     total: Number(order.total),
   }));
@@ -790,8 +1056,12 @@ export function markOrderAtStand(userId: string, pickupCode: string): void {
       : null;
     if (!order || order.status !== "dispatched" || pending)
       throw new Error("All shop bags must arrive");
-    db.prepare("UPDATE orders SET status = 'at_stand' WHERE id = ?").run(order.id);
+    db.prepare("UPDATE orders SET status = 'at_stand', at_stand_at = ? WHERE id = ?").run(
+      nowIso(),
+      order.id,
+    );
     db.prepare("UPDATE suborders SET status = 'at_stand' WHERE order_id = ?").run(order.id);
+    recordOrderEvent(order.id, "at_stand", "Bags delivered to the pickup stand");
   });
 }
 
@@ -809,8 +1079,12 @@ export function confirmPickup(userId: string, pickupCode: string, method = "code
     db.prepare(
       "INSERT INTO pickup_events (id, order_id, staff_name, method, picked_at) VALUES (?, ?, ?, ?, ?)",
     ).run(newId(), order.id, profile?.display_name || "Pickup staff", method, nowIso());
-    db.prepare("UPDATE orders SET status = 'picked_up' WHERE id = ?").run(order.id);
+    db.prepare("UPDATE orders SET status = 'picked_up', picked_up_at = ? WHERE id = ?").run(
+      nowIso(),
+      order.id,
+    );
     db.prepare("UPDATE suborders SET status = 'picked_up' WHERE order_id = ?").run(order.id);
+    recordOrderEvent(order.id, "picked_up", `Handed over at the stand (${method})`);
   });
 }
 
@@ -824,7 +1098,7 @@ export function getAdminData(userId: string): AdminData {
   const shops = (
     db
       .prepare(
-        "SELECT id, name, active, halal_approved, contract_approved, cutoff_minutes FROM shops ORDER BY name",
+        "SELECT id, name, active, halal_approved, contract_approved, cutoff_minutes, tagline, image_url FROM shops ORDER BY name",
       )
       .all() as unknown as Array<{
       id: string;
@@ -833,6 +1107,8 @@ export function getAdminData(userId: string): AdminData {
       halal_approved: number;
       contract_approved: number;
       cutoff_minutes: number;
+      tagline: string | null;
+      image_url: string | null;
     }>
   ).map((shop) => ({
     id: shop.id,
@@ -841,6 +1117,8 @@ export function getAdminData(userId: string): AdminData {
     halal_approved: Boolean(shop.halal_approved),
     contract_approved: Boolean(shop.contract_approved),
     cutoff_minutes: shop.cutoff_minutes,
+    tagline: shop.tagline,
+    image_url: shop.image_url,
   }));
   const students = (
     db
@@ -883,6 +1161,62 @@ export function getAdminData(userId: string): AdminData {
   for (const row of roles) {
     accountRoles.set(row.user_id, [...(accountRoles.get(row.user_id) ?? []), row.role]);
   }
+
+  const startOfDay = startOfCasablancaDay();
+  const orderStats = db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(CASE WHEN status NOT IN ('picked_up','cancelled','missed') THEN 1 ELSE 0 END), 0) AS active,
+              COALESCE(SUM(CASE WHEN created_at >= ? AND status <> 'cancelled' THEN 1 ELSE 0 END), 0) AS today,
+              COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total ELSE 0 END), 0) AS revenue,
+              COALESCE(SUM(CASE WHEN created_at >= ? AND status <> 'cancelled' THEN total ELSE 0 END), 0) AS revenue_today
+       FROM orders`,
+    )
+    .get(startOfDay, startOfDay) as {
+    total: number;
+    active: number;
+    today: number;
+    revenue: number;
+    revenue_today: number;
+  };
+  const studentsActive = db
+    .prepare("SELECT COUNT(*) AS n FROM student_allowlist WHERE enabled = 1")
+    .get() as { n: number };
+  const accountsCount = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
+  const shopsCount = db
+    .prepare("SELECT COUNT(*) AS total, COALESCE(SUM(active), 0) AS active FROM shops")
+    .get() as { total: number; active: number };
+  const lowStock = db.prepare("SELECT COUNT(*) AS n FROM inventory WHERE stock <= 5").get() as {
+    n: number;
+  };
+  const ordersTotal = Number(orderStats.total);
+  const revenueTotal = Number(orderStats.revenue);
+
+  const orderRows = db
+    .prepare(
+      `SELECT o.id, o.pickup_code, o.status, o.total, o.created_at, o.break_label,
+              COALESCE(p.display_name, 'Student') AS student_name,
+              COALESCE(p.class_tag, '') AS class_tag,
+              (SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = o.id) AS item_count,
+              (SELECT COUNT(DISTINCT shop_id) FROM order_items WHERE order_id = o.id) AS shop_count
+       FROM orders o LEFT JOIN profiles p ON p.id = o.student_id
+       ORDER BY o.created_at DESC LIMIT 100`,
+    )
+    .all() as unknown as AdminData["orders"];
+
+  const auditLogs = db
+    .prepare(
+      `SELECT a.id, a.action, a.entity_type, a.entity_id, a.detail, a.created_at,
+              p.display_name AS actor_name
+       FROM audit_logs a LEFT JOIN profiles p ON p.id = a.actor_id
+       ORDER BY a.created_at DESC LIMIT 100`,
+    )
+    .all() as unknown as AdminData["auditLogs"];
+
+  const settings = db
+    .prepare("SELECT key, value, updated_at FROM settings ORDER BY key")
+    .all() as unknown as AdminData["settings"];
+
   return {
     shops,
     students,
@@ -892,7 +1226,33 @@ export function getAdminData(userId: string): AdminData {
       ...profile,
       roles: accountRoles.get(profile.id) ?? [],
     })),
+    products: listAllMenuItems(),
+    orders: orderRows,
+    stats: {
+      ordersTotal,
+      ordersActive: Number(orderStats.active),
+      ordersToday: Number(orderStats.today),
+      revenueTotal,
+      revenueToday: Number(orderStats.revenue_today),
+      averageOrder: ordersTotal ? Math.round((revenueTotal / ordersTotal) * 100) / 100 : 0,
+      students: Number(studentsActive.n),
+      accounts: Number(accountsCount.n),
+      shops: Number(shopsCount.total),
+      activeShops: Number(shopsCount.active),
+      lowStockItems: Number(lowStock.n),
+    },
+    auditLogs,
+    settings,
   };
+}
+
+/** Every menu item regardless of active state, for the admin catalog editor. */
+export function listAllMenuItems(): MenuItemData[] {
+  return (
+    getDb()
+      .prepare(`SELECT ${menuItemColumns} FROM menu_items ORDER BY shop_id, category, name`)
+      .all() as unknown as MenuItemRow[]
+  ).map(toMenuItem);
 }
 
 /** Port of admin_import_students. */
@@ -923,6 +1283,7 @@ export function importStudents(
       );
       imported += 1;
     }
+    recordAudit(userId, "students.import", "student_allowlist", null, `${imported} records`);
   });
   return imported;
 }
@@ -933,6 +1294,7 @@ export function toggleStudent(userId: string, studentId: string, enabled: boolea
     .prepare("UPDATE student_allowlist SET enabled = ? WHERE student_id = ?")
     .run(enabled ? 1 : 0, studentId);
   if (result.changes === 0) throw new Error("Could not update student access");
+  recordAudit(userId, enabled ? "student.enable" : "student.disable", "student", studentId);
 }
 
 export function approveShop(userId: string, shopId: string, approved: boolean): void {
@@ -941,6 +1303,7 @@ export function approveShop(userId: string, shopId: string, approved: boolean): 
     .prepare("UPDATE shops SET halal_approved = ?, contract_approved = ? WHERE id = ?")
     .run(approved ? 1 : 0, approved ? 1 : 0, shopId);
   if (result.changes === 0) throw new Error("Could not update partner approval");
+  recordAudit(userId, approved ? "shop.approve" : "shop.revoke", "shop", shopId);
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -958,6 +1321,7 @@ export function saveBreakTime(
     .prepare("UPDATE schedules SET starts_at = ?, ends_at = ? WHERE id = ?")
     .run(startsAt, endsAt, scheduleId);
   if (result.changes === 0) throw new Error("Could not save this break time");
+  recordAudit(userId, "schedule.update", "schedule", scheduleId, `${startsAt}-${endsAt}`);
 }
 
 /** Port of admin_assign_role — but admin is intentionally NOT grantable here:
@@ -995,6 +1359,7 @@ export function assignStaff(
         input.targetUserId,
       );
     }
+    recordAudit(userId, "role.assign", "user", input.targetUserId, input.role);
   });
 }
 
@@ -1013,7 +1378,10 @@ function shopSlug(name: string): string {
 }
 
 /** Adds a shop (visible in the menu, with the default shop password). */
-export function createShop(userId: string, input: { name: string }): { id: string } {
+export function createShop(
+  userId: string,
+  input: { name: string; tagline?: string | undefined; imageUrl?: string | undefined },
+): { id: string } {
   requireRole(userId, "admin");
   const name = input.name?.trim() ?? "";
   if (name.length < 2 || name.length > 40) {
@@ -1027,9 +1395,16 @@ export function createShop(userId: string, input: { name: string }): { id: strin
   }
   tx(() => {
     db.prepare(
-      `INSERT INTO shops (id, name, halal_approved, contract_approved, active, cutoff_minutes, created_at)
-       VALUES (?, ?, 1, 1, 1, 15, ?)`,
-    ).run(id, name, nowIso());
+      `INSERT INTO shops (id, name, halal_approved, contract_approved, active, cutoff_minutes, tagline, image_url, created_at)
+       VALUES (?, ?, 1, 1, 1, 15, ?, ?, ?)`,
+    ).run(
+      id,
+      name,
+      cleanText(input.tagline, 120),
+      cleanImageUrl(input.imageUrl) ?? shopImageFor(id),
+      nowIso(),
+    );
+    recordAudit(userId, "shop.create", "shop", id, name);
   });
   ensureShopCodes();
   return { id };
@@ -1043,16 +1418,18 @@ export function setShopActive(userId: string, input: { shopId: string; active: b
       .prepare("UPDATE shops SET active = ? WHERE id = ?")
       .run(input.active ? 1 : 0, input.shopId);
     if (result.changes === 0) throw new Error("Shop not found");
+    recordAudit(userId, input.active ? "shop.restore" : "shop.pause", "shop", input.shopId);
   });
   ensureShopCodes();
 }
 
-/** Changes one shop's password (admin action). */
+/** Changes one shop's password (admin action). The value is never logged. */
 export function setShopPassword(userId: string, input: { shopId: string; password: string }): void {
   requireRole(userId, "admin");
   const shop = getDb().prepare("SELECT 1 AS ok FROM shops WHERE id = ?").get(input.shopId);
   if (!shop) throw new Error("Shop not found");
   setShopCode(input.shopId, input.password);
+  recordAudit(userId, "shop.password.set", "shop", input.shopId);
 }
 
 /** Restores one shop's password to the shared default (admin action). */
@@ -1061,6 +1438,7 @@ export function resetShopPassword(userId: string, input: { shopId: string }): vo
   const shop = getDb().prepare("SELECT 1 AS ok FROM shops WHERE id = ?").get(input.shopId);
   if (!shop) throw new Error("Shop not found");
   resetShopCode(input.shopId);
+  recordAudit(userId, "shop.password.reset", "shop", input.shopId);
 }
 
 // ---------------------------------------------------------------------------

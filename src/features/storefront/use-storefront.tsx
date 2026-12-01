@@ -39,9 +39,13 @@ import {
   saveBreakTime,
   saveItemStock,
   saveMenuItem,
+  saveSetting,
   setMenuItemActive,
+  toggleFavorite,
   toggleStudent,
   saveShopCutoff,
+  saveLocale,
+  updateMenuItem,
   updateShopOrder,
 } from "@/lib/breakbite.functions";
 import type { AdminData, PickupQueueData, Role } from "@/lib/breakbite.functions";
@@ -55,21 +59,53 @@ import {
 import { isValidMenuPrice } from "@/lib/breakbite-rules";
 import { copy, type Language } from "@/lib/breakbite-i18n";
 import { isOfpptEmail, parseStudentCsv } from "@/lib/breakbite-format";
+import { foodImageFor } from "@/lib/breakbite-images";
 import { useQrScanner } from "@/hooks/use-qr-scanner";
 import type { BreakRow, CartLine, DatabaseMenuItem } from "./types";
+
+const LANGUAGE_KEY = "breakbite.language";
+const CART_KEY = "breakbite.cart.v1";
+
+function readStoredLanguage(): Language {
+  if (typeof window === "undefined") return "fr";
+  const stored = window.localStorage?.getItem(LANGUAGE_KEY) ?? null;
+  return stored === "fr" || stored === "en" || stored === "ar" ? stored : "fr";
+}
+
+function readStoredCart(): CartLine[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage?.getItem(CART_KEY) ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((line): line is CartLine =>
+      Boolean(
+        line &&
+        typeof line === "object" &&
+        "item" in line &&
+        "quantity" in line &&
+        typeof (line as CartLine).quantity === "number" &&
+        (line as CartLine).item?.id,
+      ),
+    );
+  } catch {
+    return [];
+  }
+}
 
 export function useStorefront() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [language, setLanguage] = useState<Language>("fr");
+  const [language, setLanguage] = useState<Language>(readStoredLanguage);
   const [view, setView] = useState("home");
   const [category, setCategory] = useState<"All" | FoodCategory>("All");
   const [shopFilter, setShopFilter] = useState("All shops");
   const [tagFilter, setTagFilter] = useState<FoodTag | "all">("all");
   const [search, setSearch] = useState("");
   const [budget, setBudget] = useState(20);
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cart, setCart] = useState<CartLine[]>(readStoredCart);
   const [cartOpen, setCartOpen] = useState(false);
+  const [detailItemId, setDetailItemId] = useState<string | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"signIn" | "signUp">("signIn");
   const [authView, setAuthView] = useState<"auth" | "claim">("auth");
@@ -184,7 +220,19 @@ export function useStorefront() {
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = isArabic ? "rtl" : "ltr";
+    try {
+      window.localStorage?.setItem(LANGUAGE_KEY, language);
+    } catch {
+      // Storage can be blocked in private mode; the choice still applies in-session.
+    }
   }, [language, isArabic]);
+  useEffect(() => {
+    try {
+      window.localStorage?.setItem(CART_KEY, JSON.stringify(cart));
+    } catch {
+      // Ignore storage failures: the cart still works for this session.
+    }
+  }, [cart]);
   const refreshAfterAuthChange = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["breakbite-account"] });
     void queryClient.invalidateQueries({ queryKey: ["breakbite-orders"] });
