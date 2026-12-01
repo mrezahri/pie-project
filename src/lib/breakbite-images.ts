@@ -21,20 +21,20 @@ export const FOOD_IMAGES: Record<FoodCategory, string> = {
 
 export const HERO_IMAGE = `${BASE}/hero-lunch.jpg`;
 
-// A handful of hero products get a more specific photograph when the catalog
-// ships without an operator-supplied image.
+// Item-specific photos keep priority products visually distinct. Items without
+// an override use their shared category photo unless the operator uploaded one.
 const ITEM_OVERRIDES: Record<string, string> = {
   "shawarma-01": FOOD_IMAGES.Sandwich,
   "msemen-01": FOOD_IMAGES.Morning,
   "msemen-02": FOOD_IMAGES.Morning,
-  "baghrir-01": FOOD_IMAGES.Morning,
-  "harcha-01": FOOD_IMAGES.Morning,
-  "croissant-01": FOOD_IMAGES.Morning,
-  "pain-choc-01": FOOD_IMAGES.Morning,
-  "mint-tea-01": FOOD_IMAGES.Drink,
+  "baghrir-01": `${BASE}/menu/baghrir-01.jpg`,
+  "harcha-01": `${BASE}/menu/harcha-01.jpg`,
+  "croissant-01": `${BASE}/menu/croissant-01.jpg`,
+  "pain-choc-01": `${BASE}/menu/pain-choc-01.jpg`,
+  "mint-tea-01": `${BASE}/menu/mint-tea-01.jpg`,
   "orange-juice-01": FOOD_IMAGES.Drink,
   "chebakia-01": FOOD_IMAGES.Sweet,
-  "lentil-soup-01": FOOD_IMAGES.Soup,
+  "lentil-01": `${BASE}/menu/lentil-01.jpg`,
   "harira-01": FOOD_IMAGES.Soup,
 };
 
