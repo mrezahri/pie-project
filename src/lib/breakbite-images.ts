@@ -24,6 +24,7 @@ export const HERO_IMAGE = `${BASE}/hero-lunch.jpg`;
 // A handful of hero products get a more specific photograph when the catalog
 // ships without an operator-supplied image.
 const ITEM_OVERRIDES: Record<string, string> = {
+  "shawarma-01": FOOD_IMAGES.Sandwich,
   "msemen-01": FOOD_IMAGES.Morning,
   "msemen-02": FOOD_IMAGES.Morning,
   "baghrir-01": FOOD_IMAGES.Morning,

@@ -59,7 +59,7 @@ import {
 import { isValidMenuPrice } from "@/lib/breakbite-rules";
 import { copy, type Language } from "@/lib/breakbite-i18n";
 import { isOfpptEmail, parseStudentCsv } from "@/lib/breakbite-format";
-import { foodImageFor } from "@/lib/breakbite-images";
+import { foodImageAlt, foodImageFor } from "@/lib/breakbite-images";
 import { useQrScanner } from "@/hooks/use-qr-scanner";
 import type { BreakRow, CartLine, DatabaseMenuItem } from "./types";
 
@@ -777,7 +777,13 @@ export function useStorefront() {
     return (
       <article className="bb-product" key={item.id}>
         <div className={`bb-product-art ${categoryClass}`}>
-          <span className="bb-emoji">{item.emoji}</span>
+          <img
+            className="bb-product-photo"
+            src={foodImageFor(item.category, item.id, item.imageUrl)}
+            alt={foodImageAlt(item.category, selectedName(item))}
+            loading="lazy"
+            decoding="async"
+          />
           <Button variant="icon" size="icon" aria-label={`Save ${selectedName(item)}`}>
             <Heart />
           </Button>
